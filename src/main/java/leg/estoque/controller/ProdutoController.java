@@ -11,8 +11,11 @@ import java.util.List;
 @RequestMapping("/api")
 public class ProdutoController {
 
-    @Autowired
-    private ProdutoService produtoService;
+    private final ProdutoService produtoService;
+
+    public ProdutoController(ProdutoService produtoService){
+        this.produtoService = produtoService;
+    }
 
     @PostMapping("/produtos")
     public String salvar(@RequestBody Produto produto){

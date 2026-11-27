@@ -2,15 +2,18 @@ package leg.estoque.service;
 
 import leg.estoque.model.Produto;
 import leg.estoque.repository.ProdutoRepository;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
 
 @Service
 public class ProdutoService {
-    @Autowired
-    ProdutoRepository produtoRepository;
+
+    private final ProdutoRepository produtoRepository;
+
+    public ProdutoService(ProdutoRepository produtoRepository){
+        this.produtoRepository = produtoRepository;
+    }
 
     public List<Produto> listar(){
         return produtoRepository.findAll();

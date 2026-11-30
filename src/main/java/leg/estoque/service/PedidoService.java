@@ -41,8 +41,6 @@ public class PedidoService {
                 throw new IllegalArgumentException("Estoque insuficiente: " + produto.getNome());
             }
 
-            produto.setEstoque(produto.getEstoque() - req.quantidade());
-
             ItemNota item = new ItemNota();
             item.setProduto(produto);
             item.setQuantidade(req.quantidade());

@@ -3,6 +3,8 @@ package leg.estoque.service;
 import leg.estoque.dto.ItemRequest;
 import leg.estoque.dto.PedidoRequest;
 import leg.estoque.dto.PedidoResponse;
+import leg.estoque.exception.EstoqueInsuficiente;
+import leg.estoque.exception.NaoEncontrado;
 import leg.estoque.model.ItemNota;
 import leg.estoque.model.Pedido;
 import leg.estoque.model.Produto;
@@ -35,10 +37,10 @@ public class PedidoService {
 
         for(ItemRequest req: itens.itens()) {
             Produto produto = produtoRepository.findById(req.produtoId())
-                    .orElseThrow( () -> new IllegalArgumentException("Produto não encontrado"));
+                    .orElseThrow( () -> new NaoEncontrado("Produto não encontrado"));
 
             if(produto.getEstoque() < req.quantidade()){
-                throw new IllegalArgumentException("Estoque insuficiente: " + produto.getNome());
+                throw new EstoqueInsuficiente("Estoque insuficiente: " + produto.getNome());
             }
 
             ItemNota item = new ItemNota();
@@ -58,7 +60,7 @@ public class PedidoService {
     }
 
     public PedidoResponse buscarPorId(Long id) {
-        Pedido ped = pedidoRepository.findById(id).get();
+        Pedido ped = pedidoRepository.findById(id).orElseThrow(()-> new NaoEncontrado("Pedido não encontrado!"));
         return new PedidoResponse(ped.getId(),ped.getValor());
     }
 

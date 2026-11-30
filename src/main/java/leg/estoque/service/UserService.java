@@ -1,6 +1,7 @@
 package leg.estoque.service;
 
 import leg.estoque.dto.TrocarSenhaUser;
+import leg.estoque.exception.NaoEncontrado;
 import leg.estoque.model.User;
 import leg.estoque.repository.UserRepository;
 import org.springframework.http.HttpStatus;
@@ -24,7 +25,8 @@ public class UserService {
     }
 
     public ResponseEntity<User> buscarPorId(Long id){
-        return ResponseEntity.status(HttpStatus.OK).body(userRepository.findById(id).get());
+        return ResponseEntity.status(HttpStatus.OK).body(userRepository.findById(id).
+                orElseThrow(()-> new NaoEncontrado("Usuário não encontrado!")));
     }
 
     public ResponseEntity<String> trocarSenha(TrocarSenhaUser user){

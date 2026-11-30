@@ -14,8 +14,9 @@ public class Produto {
     private String codigoProduto;
     @Column(unique=true)
     private String nome;
-    int quantidade;
     private BigDecimal preco;
+    private int estoque;
+
 
     public Long getId() {
         return id;
@@ -41,14 +42,6 @@ public class Produto {
         this.nome = nome;
     }
 
-    public int getQuantidade() {
-        return quantidade;
-    }
-
-    public void setQuantidade(int quantidade) {
-        this.quantidade = quantidade;
-    }
-
     public BigDecimal getPreco() {
         return preco;
     }
@@ -57,12 +50,20 @@ public class Produto {
         this.preco = preco;
     }
 
+    public int getEstoque() {
+        return estoque;
+    }
+
+    public void setEstoque(int estoque) {
+        this.estoque = estoque;
+    }
+
     @Override
     public String toString() {
         return "id=" + id +
                 ", codigoProduto='" + codigoProduto + '\'' +
                 ", nome='" + nome + '\'' +
-                ", quantidade=" + quantidade +
+                ", estoque=" + estoque +
                 ", preco=" + preco;
     }
 }

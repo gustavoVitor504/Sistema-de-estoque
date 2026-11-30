@@ -1,5 +1,6 @@
 package leg.estoque.service;
 
+import leg.estoque.exception.NaoEncontrado;
 import leg.estoque.model.Produto;
 import leg.estoque.repository.ProdutoRepository;
 import org.springframework.stereotype.Service;
@@ -20,7 +21,8 @@ public class ProdutoService {
     }
 
     public Produto listarPorId(Long id){
-        return produtoRepository.findById(id).get();
+
+        return produtoRepository.findById(id).orElseThrow(()-> new NaoEncontrado("Produto não encontrado!"));
     }
 
     public void salvar(Produto produto){

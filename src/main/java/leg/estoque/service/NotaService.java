@@ -1,6 +1,8 @@
 package leg.estoque.service;
 
 import leg.estoque.dto.NotaFiscalResponse;
+import leg.estoque.exception.EstoqueInsuficiente;
+import leg.estoque.exception.NaoEncontrado;
 import leg.estoque.model.ItemNota;
 import leg.estoque.model.NotaFiscal;
 import leg.estoque.model.Pedido;
@@ -27,17 +29,17 @@ public class NotaService {
     @Transactional
     public NotaFiscalResponse emitir(Long pedidoId){
         Pedido pedido = pedidoRepository.findById(pedidoId)
-                .orElseThrow(()->  new IllegalArgumentException("Pedido não encontrado"));
+                .orElseThrow(()->  new NaoEncontrado("Pedido não encontrado"));
 
         if(notaRepository.existsByPedidoId(pedidoId)){
-            throw new IllegalStateException("Pedido já possui nota fiscal");
+            throw new EstoqueInsuficiente("Pedido já possui nota fiscal");
         }
 
         for(ItemNota item : pedido.getItens()){
             Produto produto = item.getProduto();
 
             if( produto.getEstoque() < item.getQuantidade()){
-                throw new IllegalStateException("Estoque insuficiente: " + produto.getNome());
+                throw new EstoqueInsuficiente("Estoque insuficiente: " + produto.getNome());
             }
             produto.setEstoque(produto.getEstoque() - item.getQuantidade());
         }
@@ -59,7 +61,7 @@ public class NotaService {
 
     public NotaFiscalResponse buscarPorId(Long id){
 
-        NotaFiscal nota = notaRepository.findById(id).orElseThrow( ()-> new IllegalStateException("Nota fiscal não encontrada"));
+        NotaFiscal nota = notaRepository.findById(id).orElseThrow( ()-> new NaoEncontrado("Nota fiscal não encontrada"));
         return new NotaFiscalResponse(nota.getId(),nota.getPedido().getId(), nota.getValor());
     }
 }

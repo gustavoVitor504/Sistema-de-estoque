@@ -1,0 +1,133 @@
+package leg.estoque.controller;
+
+import leg.estoque.dto.NotaFiscalResponse;
+import leg.estoque.exception.EstoqueInsuficiente;
+import leg.estoque.exception.NaoEncontrado;
+import leg.estoque.service.NotaService;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.math.BigDecimal;
+import java.util.List;
+
+import static org.hamcrest.Matchers.hasSize;
+import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@WebMvcTest(NotaController.class)
+class NotaControllerTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @MockitoBean
+    private NotaService notaService;
+
+    // ---------- POST /api/notas_fiscais/{pedidoId} ----------
+
+    @Test
+    @DisplayName("POST /api/notas_fiscais/{pedidoId}: 201 com a nota emitida")
+    void emitir_deveRetornar201() throws Exception {
+        when(notaService.emitir(10L)).thenReturn(new NotaFiscalResponse(1L, 10L, new BigDecimal("100.00")));
+
+        mockMvc.perform(post("/api/notas_fiscais/10"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.pedido_id").value(10))
+                .andExpect(jsonPath("$.valor").value(100.00));
+
+        verify(notaService).emitir(10L);
+    }
+
+    @Test
+    @DisplayName("POST /api/notas_fiscais/{pedidoId}: 404 quando o pedido não existe")
+    void emitir_pedidoNaoEncontrado_deveRetornar404() throws Exception {
+        when(notaService.emitir(99L)).thenThrow(new NaoEncontrado("Pedido não encontrado"));
+
+        mockMvc.perform(post("/api/notas_fiscais/99"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.mensagem").value("Pedido não encontrado"));
+    }
+
+    @Test
+    @DisplayName("POST /api/notas_fiscais/{pedidoId}: 400 quando o estoque é insuficiente")
+    void emitir_estoqueInsuficiente_deveRetornar400() throws Exception {
+        when(notaService.emitir(10L)).thenThrow(new EstoqueInsuficiente("Estoque insuficiente: Mouse"));
+
+        mockMvc.perform(post("/api/notas_fiscais/10"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.mensagem").value("Estoque insuficiente: Mouse"));
+    }
+
+    @Test
+    @DisplayName("POST /api/notas_fiscais/{pedidoId}: 400 quando o id não é numérico")
+    void emitir_idInvalido_deveRetornar400() throws Exception {
+        mockMvc.perform(post("/api/notas_fiscais/abc"))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(notaService);
+    }
+
+    // ---------- GET /api/notas_fiscais ----------
+
+    @Test
+    @DisplayName("GET /api/notas_fiscais: 200 com a lista de notas")
+    void listar_deveRetornar200ComLista() throws Exception {
+        when(notaService.listar()).thenReturn(List.of(
+                new NotaFiscalResponse(1L, 10L, new BigDecimal("100.00")),
+                new NotaFiscalResponse(2L, 20L, new BigDecimal("200.00"))
+        ));
+
+        mockMvc.perform(get("/api/notas_fiscais"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[0].id").value(1))
+                .andExpect(jsonPath("$[0].pedido_id").value(10))
+                .andExpect(jsonPath("$[1].id").value(2))
+                .andExpect(jsonPath("$[1].valor").value(200.00));
+    }
+
+    @Test
+    @DisplayName("GET /api/notas_fiscais: 200 com lista vazia")
+    void listar_listaVazia() throws Exception {
+        when(notaService.listar()).thenReturn(List.of());
+
+        mockMvc.perform(get("/api/notas_fiscais"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(0)));
+    }
+
+    // ---------- GET /api/notas_fiscais/{id} ----------
+
+    @Test
+    @DisplayName("GET /api/notas_fiscais/{id}: 200 com a nota")
+    void buscarPorId_deveRetornar200() throws Exception {
+        when(notaService.buscarPorId(1L)).thenReturn(new NotaFiscalResponse(1L, 10L, new BigDecimal("100.00")));
+
+        mockMvc.perform(get("/api/notas_fiscais/1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.pedido_id").value(10))
+                .andExpect(jsonPath("$.valor").value(100.00));
+    }
+
+    @Test
+    @DisplayName("GET /api/notas_fiscais/{id}: 404 quando a nota não existe")
+    void buscarPorId_naoEncontrada_deveRetornar404() throws Exception {
+        when(notaService.buscarPorId(99L)).thenThrow(new NaoEncontrado("Nota fiscal não encontrada"));
+
+        mockMvc.perform(get("/api/notas_fiscais/99"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.mensagem").value("Nota fiscal não encontrada"));
+    }
+}

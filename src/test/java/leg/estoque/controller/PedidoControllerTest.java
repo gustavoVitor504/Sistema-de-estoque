@@ -1,0 +1,205 @@
+package leg.estoque.controller;
+
+import leg.estoque.dto.ItemRequest;
+import leg.estoque.dto.PedidoRequest;
+import leg.estoque.dto.PedidoResponse;
+import leg.estoque.exception.EstoqueInsuficiente;
+import leg.estoque.exception.NaoEncontrado;
+import leg.estoque.service.PedidoService;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.ObjectMapper;
+
+import java.math.BigDecimal;
+import java.util.List;
+
+import static org.hamcrest.Matchers.hasSize;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@WebMvcTest(PedidoController.class)
+class PedidoControllerTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    @MockitoBean
+    private PedidoService pedidoService;
+
+    // ---------- GET /api/pedidos ----------
+
+    @Test
+    @DisplayName("GET /api/pedidos: 200 com a lista de pedidos")
+    void listar_deveRetornar200ComLista() throws Exception {
+        when(pedidoService.listar()).thenReturn(List.of(
+                new PedidoResponse(1L, new BigDecimal("10.00")),
+                new PedidoResponse(2L, new BigDecimal("20.00"))
+        ));
+
+        mockMvc.perform(get("/api/pedidos"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[0].id").value(1))
+                .andExpect(jsonPath("$[0].valor").value(10.00))
+                .andExpect(jsonPath("$[1].id").value(2))
+                .andExpect(jsonPath("$[1].valor").value(20.00));
+    }
+
+    @Test
+    @DisplayName("GET /api/pedidos: 200 com lista vazia")
+    void listar_listaVazia() throws Exception {
+        when(pedidoService.listar()).thenReturn(List.of());
+
+        mockMvc.perform(get("/api/pedidos"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(0)));
+    }
+
+    // ---------- GET /api/pedidos/{id} ----------
+
+    @Test
+    @DisplayName("GET /api/pedidos/{id}: 200 com o pedido")
+    void buscarPorId_deveRetornar200() throws Exception {
+        when(pedidoService.buscarPorId(1L)).thenReturn(new PedidoResponse(1L, new BigDecimal("50.00")));
+
+        mockMvc.perform(get("/api/pedidos/1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.valor").value(50.00));
+    }
+
+    @Test
+    @DisplayName("GET /api/pedidos/{id}: 404 quando o pedido não existe")
+    void buscarPorId_naoEncontrado_deveRetornar404() throws Exception {
+        when(pedidoService.buscarPorId(99L)).thenThrow(new NaoEncontrado("Pedido não encontrado!"));
+
+        mockMvc.perform(get("/api/pedidos/99"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.mensagem").value("Pedido não encontrado!"));
+    }
+
+    @Test
+    @DisplayName("GET /api/pedidos/{id}: 400 quando o id não é numérico")
+    void buscarPorId_idInvalido_deveRetornar400() throws Exception {
+        mockMvc.perform(get("/api/pedidos/abc"))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(pedidoService);
+    }
+
+    // ---------- POST /api/pedidos ----------
+
+    @Test
+    @DisplayName("POST /api/pedidos: 201 e desserializa o corpo corretamente")
+    void criar_deveRetornar201() throws Exception {
+        PedidoRequest request = new PedidoRequest(List.of(new ItemRequest(1L, 2), new ItemRequest(2L, 3)));
+        when(pedidoService.criar(any(PedidoRequest.class)))
+                .thenReturn(ResponseEntity.status(HttpStatus.CREATED).body(new PedidoResponse(1L, new BigDecimal("40.00"))));
+
+        mockMvc.perform(post("/api/pedidos")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.valor").value(40.00));
+
+        ArgumentCaptor<PedidoRequest> captor = ArgumentCaptor.forClass(PedidoRequest.class);
+        verify(pedidoService).criar(captor.capture());
+        assertEquals(2, captor.getValue().itens().size());
+        assertEquals(1L, captor.getValue().itens().get(0).produtoId());
+        assertEquals(2, captor.getValue().itens().get(0).quantidade());
+        assertEquals(2L, captor.getValue().itens().get(1).produtoId());
+        assertEquals(3, captor.getValue().itens().get(1).quantidade());
+    }
+
+    @Test
+    @DisplayName("POST /api/pedidos: 404 quando o produto não existe")
+    void criar_produtoNaoEncontrado_deveRetornar404() throws Exception {
+        PedidoRequest request = new PedidoRequest(List.of(new ItemRequest(99L, 1)));
+        when(pedidoService.criar(any(PedidoRequest.class))).thenThrow(new NaoEncontrado("Produto não encontrado"));
+
+        mockMvc.perform(post("/api/pedidos")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.mensagem").value("Produto não encontrado"));
+    }
+
+    @Test
+    @DisplayName("POST /api/pedidos: 400 quando o estoque é insuficiente")
+    void criar_estoqueInsuficiente_deveRetornar400() throws Exception {
+        PedidoRequest request = new PedidoRequest(List.of(new ItemRequest(1L, 100)));
+        when(pedidoService.criar(any(PedidoRequest.class)))
+                .thenThrow(new EstoqueInsuficiente("Estoque insuficiente: Teclado"));
+
+        mockMvc.perform(post("/api/pedidos")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.mensagem").value("Estoque insuficiente: Teclado"));
+    }
+
+    @Test
+    @DisplayName("POST /api/pedidos: 400 quando o JSON é inválido")
+    void criar_jsonInvalido_deveRetornar400() throws Exception {
+        mockMvc.perform(post("/api/pedidos")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{ json quebrado"))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(pedidoService);
+    }
+
+    @Test
+    @DisplayName("POST /api/pedidos: 415 quando o Content-Type não é JSON")
+    void criar_contentTypeInvalido_deveRetornar415() throws Exception {
+        mockMvc.perform(post("/api/pedidos")
+                        .contentType(MediaType.TEXT_PLAIN)
+                        .content("qualquer coisa"))
+                .andExpect(status().isUnsupportedMediaType());
+
+        verifyNoInteractions(pedidoService);
+    }
+
+    // ---------- DELETE /api/pedidos/{id} ----------
+
+    @Test
+    @DisplayName("DELETE /api/pedidos/{id}: 200 quando o pedido existe")
+    void deletar_pedidoExiste_deveRetornar200() throws Exception {
+        when(pedidoService.deletar(1L))
+                .thenReturn(ResponseEntity.status(HttpStatus.OK).body("Pedido deletado com sucesso"));
+
+        mockMvc.perform(delete("/api/pedidos/1"))
+                .andExpect(status().isOk())
+                .andExpect(content().string("Pedido deletado com sucesso"));
+
+        verify(pedidoService).deletar(1L);
+    }
+
+    @Test
+    @DisplayName("DELETE /api/pedidos/{id}: 404 quando o pedido não existe")
+    void deletar_pedidoNaoExiste_deveRetornar404() throws Exception {
+        when(pedidoService.deletar(99L))
+                .thenReturn(ResponseEntity.status(HttpStatus.NOT_FOUND).body("Pedido não encontrado!"));
+
+        mockMvc.perform(delete("/api/pedidos/99"))
+                .andExpect(status().isNotFound())
+                .andExpect(content().string("Pedido não encontrado!"));
+    }
+}

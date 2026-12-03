@@ -3,6 +3,10 @@ package leg.estoque.controller;
 import leg.estoque.dto.PedidoRequest;
 import leg.estoque.dto.PedidoResponse;
 import leg.estoque.service.PedidoService;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PagedModel;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -20,8 +24,9 @@ public class PedidoController {
     }
 
     @GetMapping("/pedidos")
-    public List<PedidoResponse> listar(){
-        return pedidoService.listar();
+    public PagedModel<PedidoResponse> listar(@RequestParam(defaultValue = "0") int page , @RequestParam(defaultValue = "10") int size){
+        Pageable pageable = PageRequest.of(page , size);
+        return new PagedModel<>(pedidoService.listar(pageable));
     }
 
     @GetMapping("/pedidos/{id}")

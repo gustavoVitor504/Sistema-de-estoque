@@ -3,9 +3,12 @@ package leg.estoque.service;
 import leg.estoque.exception.NaoEncontrado;
 import leg.estoque.model.Produto;
 import leg.estoque.repository.ProdutoRepository;
+import leg.estoque.repository.ProdutoSpecs;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
-import java.util.List;
+import java.math.BigDecimal;
 
 @Service
 public class ProdutoService {
@@ -16,8 +19,11 @@ public class ProdutoService {
         this.produtoRepository = produtoRepository;
     }
 
-    public List<Produto> listar(){
-        return produtoRepository.findAll();
+    public Page<Produto> listar(String nome, BigDecimal precoMin, BigDecimal precoMax,
+                                Boolean emEstoque, Pageable pageable){
+
+        return produtoRepository.findAll(
+                ProdutoSpecs.comFiltros(nome, precoMin, precoMax, emEstoque), pageable);
     }
 
     public Produto listarPorId(Long id){

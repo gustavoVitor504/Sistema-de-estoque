@@ -16,6 +16,10 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -120,8 +124,10 @@ class NotaServiceTest {
     // ---------- listar ----------
 
     @Test
-    @DisplayName("listar: deve mapear todas as notas para NotaFiscalResponse")
-    void listar_deveMapearNotas() {
+    @DisplayName("listar: deve mapear a página de notas para NotaFiscalResponse")
+    void listar_deveMapearPagina() {
+        Pageable pageable = PageRequest.of(0, 10);
+
         Pedido pedido1 = mock(Pedido.class);
         when(pedido1.getId()).thenReturn(10L);
         Pedido pedido2 = mock(Pedido.class);
@@ -137,25 +143,54 @@ class NotaServiceTest {
         when(n2.getPedido()).thenReturn(pedido2);
         when(n2.getValor()).thenReturn(new BigDecimal("200.00"));
 
-        when(notaRepository.findAll()).thenReturn(List.of(n1, n2));
+        when(notaRepository.findAll(pageable)).thenReturn(new PageImpl<>(List.of(n1, n2), pageable, 2));
 
-        List<NotaFiscalResponse> resultado = notaService.listar();
+        Page<NotaFiscalResponse> resultado = notaService.listar(pageable);
 
-        assertEquals(2, resultado.size());
-        assertEquals(1L, resultado.get(0).id());
-        assertEquals(10L, resultado.get(0).pedido_id());
-        assertEquals(new BigDecimal("100.00"), resultado.get(0).valor());
-        assertEquals(2L, resultado.get(1).id());
-        assertEquals(20L, resultado.get(1).pedido_id());
-        assertEquals(new BigDecimal("200.00"), resultado.get(1).valor());
+        assertEquals(2, resultado.getTotalElements());
+        assertEquals(2, resultado.getContent().size());
+        assertEquals(1L, resultado.getContent().get(0).id());
+        assertEquals(10L, resultado.getContent().get(0).pedido_id());
+        assertEquals(new BigDecimal("100.00"), resultado.getContent().get(0).valor());
+        assertEquals(2L, resultado.getContent().get(1).id());
+        assertEquals(20L, resultado.getContent().get(1).pedido_id());
+        assertEquals(new BigDecimal("200.00"), resultado.getContent().get(1).valor());
+        verify(notaRepository).findAll(pageable);
     }
 
     @Test
-    @DisplayName("listar: deve retornar lista vazia quando não há notas")
-    void listar_listaVazia() {
-        when(notaRepository.findAll()).thenReturn(List.of());
+    @DisplayName("listar: deve manter os metadados de paginação ao mapear")
+    void listar_mantemMetadados() {
+        Pageable pageable = PageRequest.of(1, 1);
 
-        assertTrue(notaService.listar().isEmpty());
+        Pedido pedido = mock(Pedido.class);
+        when(pedido.getId()).thenReturn(10L);
+
+        NotaFiscal nota = mock(NotaFiscal.class);
+        when(nota.getId()).thenReturn(2L);
+        when(nota.getPedido()).thenReturn(pedido);
+        when(nota.getValor()).thenReturn(new BigDecimal("100.00"));
+
+        when(notaRepository.findAll(pageable)).thenReturn(new PageImpl<>(List.of(nota), pageable, 3));
+
+        Page<NotaFiscalResponse> resultado = notaService.listar(pageable);
+
+        assertEquals(1, resultado.getNumber());
+        assertEquals(1, resultado.getSize());
+        assertEquals(3, resultado.getTotalElements());
+        assertEquals(3, resultado.getTotalPages());
+    }
+
+    @Test
+    @DisplayName("listar: deve retornar página vazia quando não há notas")
+    void listar_paginaVazia() {
+        Pageable pageable = PageRequest.of(0, 10);
+        when(notaRepository.findAll(pageable)).thenReturn(new PageImpl<>(List.of(), pageable, 0));
+
+        Page<NotaFiscalResponse> resultado = notaService.listar(pageable);
+
+        assertTrue(resultado.isEmpty());
+        assertEquals(0, resultado.getTotalElements());
     }
 
     // ---------- buscarPorId ----------

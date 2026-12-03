@@ -16,6 +16,10 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
@@ -142,8 +146,10 @@ class PedidoServiceTest {
     // ---------- listar ----------
 
     @Test
-    @DisplayName("listar: deve mapear todos os pedidos para PedidoResponse")
-    void listar_deveMapearPedidos() {
+    @DisplayName("listar: deve mapear a página de pedidos para PedidoResponse")
+    void listar_deveMapearPagina() {
+        Pageable pageable = PageRequest.of(0, 10);
+
         Pedido p1 = mock(Pedido.class);
         when(p1.getId()).thenReturn(1L);
         when(p1.getValor()).thenReturn(new BigDecimal("10.00"));
@@ -152,23 +158,52 @@ class PedidoServiceTest {
         when(p2.getId()).thenReturn(2L);
         when(p2.getValor()).thenReturn(new BigDecimal("20.00"));
 
-        when(pedidoRepository.findAll()).thenReturn(List.of(p1, p2));
+        when(pedidoRepository.findAll(pageable)).thenReturn(new PageImpl<>(List.of(p1, p2), pageable, 2));
 
-        List<PedidoResponse> resultado = pedidoService.listar();
+        Page<PedidoResponse> resultado = pedidoService.listar(pageable);
 
-        assertEquals(2, resultado.size());
-        assertEquals(1L, resultado.get(0).id());
-        assertEquals(new BigDecimal("10.00"), resultado.get(0).valor());
-        assertEquals(2L, resultado.get(1).id());
-        assertEquals(new BigDecimal("20.00"), resultado.get(1).valor());
+        assertEquals(2, resultado.getTotalElements());
+        assertEquals(2, resultado.getContent().size());
+        assertEquals(1L, resultado.getContent().get(0).id());
+        assertEquals(new BigDecimal("10.00"), resultado.getContent().get(0).valor());
+        assertEquals(2L, resultado.getContent().get(1).id());
+        assertEquals(new BigDecimal("20.00"), resultado.getContent().get(1).valor());
+        verify(pedidoRepository).findAll(pageable);
     }
 
     @Test
-    @DisplayName("listar: deve retornar lista vazia quando não há pedidos")
-    void listar_listaVazia() {
-        when(pedidoRepository.findAll()).thenReturn(List.of());
+    @DisplayName("listar: deve manter os metadados de paginação ao mapear")
+    void listar_mantemMetadados() {
+        Pageable pageable = PageRequest.of(1, 2);
 
-        assertTrue(pedidoService.listar().isEmpty());
+        Pedido p1 = mock(Pedido.class);
+        when(p1.getId()).thenReturn(3L);
+        when(p1.getValor()).thenReturn(new BigDecimal("30.00"));
+
+        Pedido p2 = mock(Pedido.class);
+        when(p2.getId()).thenReturn(4L);
+        when(p2.getValor()).thenReturn(new BigDecimal("40.00"));
+
+        when(pedidoRepository.findAll(pageable)).thenReturn(new PageImpl<>(List.of(p1, p2), pageable, 5));
+
+        Page<PedidoResponse> resultado = pedidoService.listar(pageable);
+
+        assertEquals(1, resultado.getNumber());
+        assertEquals(2, resultado.getSize());
+        assertEquals(5, resultado.getTotalElements());
+        assertEquals(3, resultado.getTotalPages());
+    }
+
+    @Test
+    @DisplayName("listar: deve retornar página vazia quando não há pedidos")
+    void listar_paginaVazia() {
+        Pageable pageable = PageRequest.of(0, 10);
+        when(pedidoRepository.findAll(pageable)).thenReturn(new PageImpl<>(List.of(), pageable, 0));
+
+        Page<PedidoResponse> resultado = pedidoService.listar(pageable);
+
+        assertTrue(resultado.isEmpty());
+        assertEquals(0, resultado.getTotalElements());
     }
 
     // ---------- deletar ----------

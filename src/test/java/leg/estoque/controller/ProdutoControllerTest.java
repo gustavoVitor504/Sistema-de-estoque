@@ -8,6 +8,9 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -90,32 +93,103 @@ class ProdutoControllerTest {
     // ---------- GET /api/produtos ----------
 
     @Test
-    @DisplayName("GET /api/produtos: 200 com a lista de produtos")
-    void listar_deveRetornar200ComLista() throws Exception {
-        when(produtoService.listar()).thenReturn(List.of(
-                criarProduto(1L, "P001", "Teclado", "99.90", 10),
-                criarProduto(2L, "P002", "Mouse", "49.90", 5)
-        ));
+    @DisplayName("GET /api/produtos: 200 com a página de produtos e metadados")
+    void listar_deveRetornar200ComPagina() throws Exception {
+        Pageable pageable = PageRequest.of(0, 10);
+        when(produtoService.listar(any(), any(), any(), any(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(
+                        criarProduto(1L, "P001", "Teclado", "99.90", 10),
+                        criarProduto(2L, "P002", "Mouse", "49.90", 5)
+                ), pageable, 2));
 
         mockMvc.perform(get("/api/produtos"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(2)))
-                .andExpect(jsonPath("$[0].id").value(1))
-                .andExpect(jsonPath("$[0].codigoProduto").value("P001"))
-                .andExpect(jsonPath("$[0].nome").value("Teclado"))
-                .andExpect(jsonPath("$[0].preco").value(99.90))
-                .andExpect(jsonPath("$[0].estoque").value(10))
-                .andExpect(jsonPath("$[1].nome").value("Mouse"));
+                .andExpect(jsonPath("$.content", hasSize(2)))
+                .andExpect(jsonPath("$.content[0].id").value(1))
+                .andExpect(jsonPath("$.content[0].codigoProduto").value("P001"))
+                .andExpect(jsonPath("$.content[0].nome").value("Teclado"))
+                .andExpect(jsonPath("$.content[0].preco").value(99.90))
+                .andExpect(jsonPath("$.content[0].estoque").value(10))
+                .andExpect(jsonPath("$.content[1].nome").value("Mouse"))
+                .andExpect(jsonPath("$.page.size").value(10))
+                .andExpect(jsonPath("$.page.number").value(0))
+                .andExpect(jsonPath("$.page.totalElements").value(2))
+                .andExpect(jsonPath("$.page.totalPages").value(1));
     }
 
     @Test
-    @DisplayName("GET /api/produtos: 200 com lista vazia")
-    void listar_listaVazia() throws Exception {
-        when(produtoService.listar()).thenReturn(List.of());
+    @DisplayName("GET /api/produtos: sem parâmetros usa filtros nulos e page=0, size=10")
+    void listar_semParametros_usaPadroes() throws Exception {
+        when(produtoService.listar(any(), any(), any(), any(), any(Pageable.class)))
+                .thenReturn(new PageImpl<Produto>(List.of(), PageRequest.of(0, 10), 0));
 
         mockMvc.perform(get("/api/produtos"))
+                .andExpect(status().isOk());
+
+        ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
+        verify(produtoService).listar(isNull(), isNull(), isNull(), isNull(), captor.capture());
+        assertEquals(0, captor.getValue().getPageNumber());
+        assertEquals(10, captor.getValue().getPageSize());
+    }
+
+    @Test
+    @DisplayName("GET /api/produtos: repassa filtros e paginação da query ao service")
+    void listar_comFiltrosEPaginacao() throws Exception {
+        when(produtoService.listar(any(), any(), any(), any(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(
+                        criarProduto(1L, "P001", "Teclado", "99.90", 10)
+                ), PageRequest.of(1, 5), 6));
+
+        mockMvc.perform(get("/api/produtos")
+                        .param("nome", "tecl")
+                        .param("precoMin", "10")
+                        .param("precoMax", "200")
+                        .param("emEstoque", "true")
+                        .param("page", "1")
+                        .param("size", "5"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(0)));
+                .andExpect(jsonPath("$.content", hasSize(1)))
+                .andExpect(jsonPath("$.content[0].nome").value("Teclado"))
+                .andExpect(jsonPath("$.page.number").value(1))
+                .andExpect(jsonPath("$.page.size").value(5))
+                .andExpect(jsonPath("$.page.totalElements").value(6))
+                .andExpect(jsonPath("$.page.totalPages").value(2));
+
+        ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
+        verify(produtoService).listar(
+                eq("tecl"), eq(new BigDecimal("10")), eq(new BigDecimal("200")), eq(true), captor.capture());
+        assertEquals(1, captor.getValue().getPageNumber());
+        assertEquals(5, captor.getValue().getPageSize());
+    }
+
+    @Test
+    @DisplayName("GET /api/produtos: 200 com conteúdo vazio")
+    void listar_paginaVazia() throws Exception {
+        when(produtoService.listar(any(), any(), any(), any(), any(Pageable.class)))
+                .thenReturn(new PageImpl<Produto>(List.of(), PageRequest.of(0, 10), 0));
+
+        mockMvc.perform(get("/api/produtos").param("nome", "inexistente"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content", hasSize(0)))
+                .andExpect(jsonPath("$.page.totalElements").value(0));
+    }
+
+    @Test
+    @DisplayName("GET /api/produtos: 400 quando precoMin não é numérico")
+    void listar_precoMinInvalido_deveRetornar400() throws Exception {
+        mockMvc.perform(get("/api/produtos").param("precoMin", "abc"))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(produtoService);
+    }
+
+    @Test
+    @DisplayName("GET /api/produtos: 400 quando emEstoque não é booleano")
+    void listar_emEstoqueInvalido_deveRetornar400() throws Exception {
+        mockMvc.perform(get("/api/produtos").param("emEstoque", "talvez"))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(produtoService);
     }
 
     // ---------- GET /api/produtos/{id} ----------

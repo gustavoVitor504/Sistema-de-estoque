@@ -10,13 +10,14 @@ import leg.estoque.model.Pedido;
 import leg.estoque.model.Produto;
 import leg.estoque.repository.PedidoRepository;
 import leg.estoque.repository.ProdutoRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.util.List;
 
 @Service
 public class PedidoService {
@@ -64,10 +65,9 @@ public class PedidoService {
         return new PedidoResponse(ped.getId(),ped.getValor());
     }
 
-    public List<PedidoResponse> listar() {
-        List<Pedido> ped = pedidoRepository.findAll();
-
-        return ped.stream().map(p -> new PedidoResponse(p.getId(),p.getValor())).toList();
+    public Page<PedidoResponse> listar(Pageable pageable) {
+        return pedidoRepository.findAll(pageable)
+                .map(p -> new PedidoResponse(p.getId() , p.getValor()));
     }
 
     public ResponseEntity<String> deletar(Long id) {

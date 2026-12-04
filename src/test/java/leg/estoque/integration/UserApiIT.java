@@ -1,0 +1,162 @@
+package leg.estoque.integration;
+
+import leg.estoque.model.User;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+class UserApiIT extends AbstractIntegrationTest {
+
+    private User criarUsuario(String email, String usuario, String senha) {
+        User user = new User();
+        user.setEmail(email);
+        user.setUsuario(usuario);
+        user.setPassword(senha);
+        return userRepository.save(user);
+    }
+
+    // ---------- POST ----------
+
+    @Test
+    @DisplayName("POST /api/users: cria o usuário e persiste no banco")
+    void criar_devePersistirNoBanco() throws Exception {
+        String json = """
+                {"email":"a@a.com","usuario":"andre","password":"123"}
+                """;
+
+        mockMvc.perform(post("/api/users")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json))
+                .andExpect(status().isCreated())
+                .andExpect(content().string("Usuário criado com sucesso"));
+
+        User salvo = userRepository.findByEmail("a@a.com");
+        assertNotNull(salvo);
+        assertEquals("andre", salvo.getUsuario());
+        assertEquals("123", salvo.getPassword());
+    }
+
+    // ---------- GET ----------
+
+    @Test
+    @DisplayName("GET /api/users/{id}: 200 com o usuário")
+    void buscarPorId_deveRetornarUsuario() throws Exception {
+        User user = criarUsuario("a@a.com", "andre", "123");
+
+        mockMvc.perform(get("/api/users/{id}", user.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(user.getId().intValue()))
+                .andExpect(jsonPath("$.email").value("a@a.com"))
+                .andExpect(jsonPath("$.usuario").value("andre"));
+    }
+
+    @Test
+    @DisplayName("GET /api/users/{id}: 404 quando não existe")
+    void buscarPorId_naoEncontrado() throws Exception {
+        mockMvc.perform(get("/api/users/{id}", 9999))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.mensagem").value("Usuário não encontrado!"));
+    }
+
+    // ---------- PUT (trocar senha) ----------
+
+    @Test
+    @DisplayName("PUT /api/users: troca a senha no banco quando as credenciais conferem")
+    void trocarSenha_deveAtualizarNoBanco() throws Exception {
+        criarUsuario("a@a.com", "andre", "antiga");
+
+        String json = """
+                {"email":"a@a.com","senhaAntiga":"antiga","senhaNova":"nova"}
+                """;
+
+        mockMvc.perform(put("/api/users")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json))
+                .andExpect(status().isOk())
+                .andExpect(content().string("Usuário alterado"));
+
+        assertEquals("nova", userRepository.findByEmail("a@a.com").getPassword());
+    }
+
+    @Test
+    @DisplayName("PUT /api/users: 404 e senha intacta quando a senha antiga está errada")
+    void trocarSenha_senhaAntigaIncorreta() throws Exception {
+        criarUsuario("a@a.com", "andre", "antiga");
+
+        String json = """
+                {"email":"a@a.com","senhaAntiga":"errada","senhaNova":"nova"}
+                """;
+
+        mockMvc.perform(put("/api/users")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json))
+                .andExpect(status().isNotFound())
+                .andExpect(content().string("Usuário não encontrado ou credenciais incorretas"));
+
+        assertEquals("antiga", userRepository.findByEmail("a@a.com").getPassword());
+    }
+
+    // ---------- DELETE ----------
+
+    @Test
+    @DisplayName("DELETE /api/users: remove o usuário do banco quando as credenciais conferem")
+    void deletar_deveRemoverDoBanco() throws Exception {
+        criarUsuario("a@a.com", "andre", "123");
+
+        String json = """
+                {"email":"a@a.com","password":"123"}
+                """;
+
+        mockMvc.perform(delete("/api/users")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json))
+                .andExpect(status().isOk())
+                .andExpect(content().string("Usuário deletado com sucesso"));
+
+        assertNull(userRepository.findByEmail("a@a.com"));
+    }
+
+    @Test
+    @DisplayName("DELETE /api/users: 404 e usuário mantido quando a senha está errada")
+    void deletar_senhaIncorreta() throws Exception {
+        criarUsuario("a@a.com", "andre", "123");
+
+        String json = """
+                {"email":"a@a.com","password":"errada"}
+                """;
+
+        mockMvc.perform(delete("/api/users")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json))
+                .andExpect(status().isNotFound())
+                .andExpect(content().string("Usuário não encontrado ou credenciais incorretas"));
+
+        assertNotNull(userRepository.findByEmail("a@a.com"));
+    }
+
+    @Test
+    @DisplayName("DELETE /api/users: 404 quando o email não existe")
+    void deletar_emailInexistente() throws Exception {
+        String json = """
+                {"email":"x@x.com","password":"123"}
+                """;
+
+        mockMvc.perform(delete("/api/users")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json))
+                .andExpect(status().isNotFound())
+                .andExpect(content().string("Usuário não encontrado ou credenciais incorretas"));
+    }
+}

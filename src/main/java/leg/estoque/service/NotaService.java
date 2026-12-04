@@ -9,11 +9,10 @@ import leg.estoque.model.Pedido;
 import leg.estoque.model.Produto;
 import leg.estoque.repository.NotaRepository;
 import leg.estoque.repository.PedidoRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.List;
-
 
 @Service
 public class NotaService {
@@ -52,11 +51,9 @@ public class NotaService {
         return new NotaFiscalResponse(nota.getId() , nota.getPedido().getId() , nota.getValor());
     }
 
-    public List<NotaFiscalResponse> listar() {
-        List<NotaFiscal> notas = notaRepository.findAll();
-
-        return notas.stream()
-                .map(n -> new NotaFiscalResponse(n.getId(), n.getPedido().getId() , n.getValor())).toList();
+    public Page<NotaFiscalResponse> listar(Pageable pageable) {
+        return notaRepository.findAll(pageable)
+                .map(n -> new NotaFiscalResponse(n.getId(), n.getPedido().getId() , n.getValor()));
     }
 
     public NotaFiscalResponse buscarPorId(Long id){

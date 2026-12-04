@@ -2,10 +2,12 @@ package leg.estoque.controller;
 
 import leg.estoque.model.Produto;
 import leg.estoque.service.ProdutoService;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PagedModel;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
+import java.math.BigDecimal;
 
 @RestController
 @RequestMapping("/api")
@@ -24,8 +26,15 @@ public class ProdutoController {
     }
 
     @GetMapping("/produtos")
-    public List<Produto> listar(){
-        return produtoService.listar();
+    public PagedModel<Produto> listar(
+            @RequestParam(required = false) String nome,
+            @RequestParam(required = false) BigDecimal precoMin,
+            @RequestParam(required = false) BigDecimal precoMax,
+            @RequestParam(required = false) Boolean emEstoque,
+            @RequestParam(defaultValue = "0") int page ,
+            @RequestParam(defaultValue = "10") int size){
+        Pageable pageable = PageRequest.of(page , size);
+        return new PagedModel<>(produtoService.listar(nome, precoMin, precoMax, emEstoque, pageable));
     }
 
     @GetMapping("/produtos/{id}")

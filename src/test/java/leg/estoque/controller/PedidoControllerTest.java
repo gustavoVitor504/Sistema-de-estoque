@@ -11,6 +11,9 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -42,30 +45,78 @@ class PedidoControllerTest {
     // ---------- GET /api/pedidos ----------
 
     @Test
-    @DisplayName("GET /api/pedidos: 200 com a lista de pedidos")
-    void listar_deveRetornar200ComLista() throws Exception {
-        when(pedidoService.listar()).thenReturn(List.of(
+    @DisplayName("GET /api/pedidos: 200 com a página de pedidos")
+    void listar_deveRetornar200ComPagina() throws Exception {
+        Pageable pageable = PageRequest.of(0, 10);
+        when(pedidoService.listar(any(Pageable.class))).thenReturn(new PageImpl<>(List.of(
                 new PedidoResponse(1L, new BigDecimal("10.00")),
                 new PedidoResponse(2L, new BigDecimal("20.00"))
-        ));
+        ), pageable, 2));
 
         mockMvc.perform(get("/api/pedidos"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(2)))
-                .andExpect(jsonPath("$[0].id").value(1))
-                .andExpect(jsonPath("$[0].valor").value(10.00))
-                .andExpect(jsonPath("$[1].id").value(2))
-                .andExpect(jsonPath("$[1].valor").value(20.00));
+                .andExpect(jsonPath("$.content", hasSize(2)))
+                .andExpect(jsonPath("$.content[0].id").value(1))
+                .andExpect(jsonPath("$.content[0].valor").value(10.00))
+                .andExpect(jsonPath("$.content[1].id").value(2))
+                .andExpect(jsonPath("$.content[1].valor").value(20.00))
+                .andExpect(jsonPath("$.page.size").value(10))
+                .andExpect(jsonPath("$.page.number").value(0))
+                .andExpect(jsonPath("$.page.totalElements").value(2))
+                .andExpect(jsonPath("$.page.totalPages").value(1));
     }
 
     @Test
-    @DisplayName("GET /api/pedidos: 200 com lista vazia")
-    void listar_listaVazia() throws Exception {
-        when(pedidoService.listar()).thenReturn(List.of());
+    @DisplayName("GET /api/pedidos: usa page=0 e size=10 por padrão")
+    void listar_usaPaginacaoPadrao() throws Exception {
+        when(pedidoService.listar(any(Pageable.class)))
+                .thenReturn(new PageImpl<PedidoResponse>(List.of(), PageRequest.of(0, 10), 0));
+
+        mockMvc.perform(get("/api/pedidos"))
+                .andExpect(status().isOk());
+
+        ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
+        verify(pedidoService).listar(captor.capture());
+        assertEquals(0, captor.getValue().getPageNumber());
+        assertEquals(10, captor.getValue().getPageSize());
+    }
+
+    @Test
+    @DisplayName("GET /api/pedidos: repassa page e size informados na query")
+    void listar_repassaPageESize() throws Exception {
+        when(pedidoService.listar(any(Pageable.class)))
+                .thenReturn(new PageImpl<PedidoResponse>(List.of(), PageRequest.of(3, 20), 0));
+
+        mockMvc.perform(get("/api/pedidos").param("page", "3").param("size", "20"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.number").value(3))
+                .andExpect(jsonPath("$.page.size").value(20));
+
+        ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
+        verify(pedidoService).listar(captor.capture());
+        assertEquals(3, captor.getValue().getPageNumber());
+        assertEquals(20, captor.getValue().getPageSize());
+    }
+
+    @Test
+    @DisplayName("GET /api/pedidos: 200 com conteúdo vazio")
+    void listar_paginaVazia() throws Exception {
+        when(pedidoService.listar(any(Pageable.class)))
+                .thenReturn(new PageImpl<PedidoResponse>(List.of(), PageRequest.of(0, 10), 0));
 
         mockMvc.perform(get("/api/pedidos"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(0)));
+                .andExpect(jsonPath("$.content", hasSize(0)))
+                .andExpect(jsonPath("$.page.totalElements").value(0));
+    }
+
+    @Test
+    @DisplayName("GET /api/pedidos: 400 quando size não é numérico")
+    void listar_sizeInvalido_deveRetornar400() throws Exception {
+        mockMvc.perform(get("/api/pedidos").param("size", "muitos"))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(pedidoService);
     }
 
     // ---------- GET /api/pedidos/{id} ----------

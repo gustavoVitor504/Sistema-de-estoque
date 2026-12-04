@@ -6,8 +6,12 @@ import leg.estoque.exception.NaoEncontrado;
 import leg.estoque.service.NotaService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -15,6 +19,7 @@ import java.math.BigDecimal;
 import java.util.List;
 
 import static org.hamcrest.Matchers.hasSize;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -80,30 +85,78 @@ class NotaControllerTest {
     // ---------- GET /api/notas_fiscais ----------
 
     @Test
-    @DisplayName("GET /api/notas_fiscais: 200 com a lista de notas")
-    void listar_deveRetornar200ComLista() throws Exception {
-        when(notaService.listar()).thenReturn(List.of(
+    @DisplayName("GET /api/notas_fiscais: 200 com a página de notas e metadados")
+    void listar_deveRetornar200ComPagina() throws Exception {
+        Pageable pageable = PageRequest.of(0, 10);
+        when(notaService.listar(any(Pageable.class))).thenReturn(new PageImpl<>(List.of(
                 new NotaFiscalResponse(1L, 10L, new BigDecimal("100.00")),
                 new NotaFiscalResponse(2L, 20L, new BigDecimal("200.00"))
-        ));
+        ), pageable, 2));
 
         mockMvc.perform(get("/api/notas_fiscais"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(2)))
-                .andExpect(jsonPath("$[0].id").value(1))
-                .andExpect(jsonPath("$[0].pedido_id").value(10))
-                .andExpect(jsonPath("$[1].id").value(2))
-                .andExpect(jsonPath("$[1].valor").value(200.00));
+                .andExpect(jsonPath("$.content", hasSize(2)))
+                .andExpect(jsonPath("$.content[0].id").value(1))
+                .andExpect(jsonPath("$.content[0].pedido_id").value(10))
+                .andExpect(jsonPath("$.content[1].id").value(2))
+                .andExpect(jsonPath("$.content[1].valor").value(200.00))
+                .andExpect(jsonPath("$.page.size").value(10))
+                .andExpect(jsonPath("$.page.number").value(0))
+                .andExpect(jsonPath("$.page.totalElements").value(2))
+                .andExpect(jsonPath("$.page.totalPages").value(1));
     }
 
     @Test
-    @DisplayName("GET /api/notas_fiscais: 200 com lista vazia")
-    void listar_listaVazia() throws Exception {
-        when(notaService.listar()).thenReturn(List.of());
+    @DisplayName("GET /api/notas_fiscais: usa page=0 e size=10 por padrão")
+    void listar_usaPaginacaoPadrao() throws Exception {
+        when(notaService.listar(any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 10), 0));
+
+        mockMvc.perform(get("/api/notas_fiscais"))
+                .andExpect(status().isOk());
+
+        ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
+        verify(notaService).listar(captor.capture());
+        assertEquals(0, captor.getValue().getPageNumber());
+        assertEquals(10, captor.getValue().getPageSize());
+    }
+
+    @Test
+    @DisplayName("GET /api/notas_fiscais: repassa page e size informados na query")
+    void listar_repassaPageESize() throws Exception {
+        when(notaService.listar(any(Pageable.class)))
+                .thenReturn(new PageImpl<NotaFiscalResponse>(List.of(), PageRequest.of(2, 5), 0));
+
+        mockMvc.perform(get("/api/notas_fiscais").param("page", "2").param("size", "5"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.number").value(2))
+                .andExpect(jsonPath("$.page.size").value(5));
+
+        ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
+        verify(notaService).listar(captor.capture());
+        assertEquals(2, captor.getValue().getPageNumber());
+        assertEquals(5, captor.getValue().getPageSize());
+    }
+
+    @Test
+    @DisplayName("GET /api/notas_fiscais: 200 com conteúdo vazio")
+    void listar_paginaVazia() throws Exception {
+        when(notaService.listar(any(Pageable.class)))
+                .thenReturn(new PageImpl<NotaFiscalResponse>(List.of(), PageRequest.of(0, 10), 0));
 
         mockMvc.perform(get("/api/notas_fiscais"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(0)));
+                .andExpect(jsonPath("$.content", hasSize(0)))
+                .andExpect(jsonPath("$.page.totalElements").value(0));
+    }
+
+    @Test
+    @DisplayName("GET /api/notas_fiscais: 400 quando page não é numérico")
+    void listar_pageInvalido_deveRetornar400() throws Exception {
+        mockMvc.perform(get("/api/notas_fiscais").param("page", "abc"))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(notaService);
     }
 
     // ---------- GET /api/notas_fiscais/{id} ----------

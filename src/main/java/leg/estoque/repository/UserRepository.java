@@ -14,4 +14,6 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Transactional
     @Query(value="UPDATE users SET password = :senhaNova WHERE email = :email" , nativeQuery=true)
     void TrocarSenha(@Param("email")String email,@Param("senhaNova") String senhaNova);
+
+    boolean existsByUsuario(String usuario);
 }

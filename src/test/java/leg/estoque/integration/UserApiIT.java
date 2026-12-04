@@ -28,8 +28,6 @@ class UserApiIT extends AbstractIntegrationTest {
 
     // ---------- POST ----------
 
-    @Test
-    @DisplayName("POST /api/users: cria o usuário e persiste no banco")
     void criar_devePersistirNoBanco() throws Exception {
         String json = """
                 {"email":"a@a.com","usuario":"andre","password":"123"}
@@ -45,6 +43,64 @@ class UserApiIT extends AbstractIntegrationTest {
         assertNotNull(salvo);
         assertEquals("andre", salvo.getUsuario());
         assertEquals("123", salvo.getPassword());
+    }
+
+    @Test
+    @DisplayName("POST /api/users: 409 e nada gravado quando o email já existe")
+    void criar_emailDuplicado() throws Exception {
+        criarUsuario("a@a.com", "andre", "123");
+
+        String json = """
+                {"email":"a@a.com","usuario":"outro","password":"456"}
+                """;
+
+        mockMvc.perform(post("/api/users")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.mensagem").value("Email duplicado!"));
+
+        assertEquals(1, userRepository.count());
+        assertEquals("andre", userRepository.findByEmail("a@a.com").getUsuario());
+    }
+
+    @Test
+    @DisplayName("POST /api/users: 409 e nada gravado quando o nome de usuário já existe")
+    void criar_usuarioDuplicado() throws Exception {
+        criarUsuario("a@a.com", "andre", "123");
+
+        String json = """
+                {"email":"novo@a.com","usuario":"andre","password":"456"}
+                """;
+
+        mockMvc.perform(post("/api/users")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.mensagem").value("Usuário existente!"));
+
+        assertEquals(1, userRepository.count());
+        assertNull(userRepository.findByEmail("novo@a.com"));
+    }
+
+    @Test
+    @DisplayName("POST /api/users: com email e usuário duplicados, o erro reportado é o do email")
+    void criar_emailEUsuarioDuplicados_reportaEmailPrimeiro() throws Exception {
+        criarUsuario("a@a.com", "andre", "123");
+
+        String json = """
+                {"email":"a@a.com","usuario":"andre","password":"456"}
+                """;
+
+        mockMvc.perform(post("/api/users")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.mensagem").value("Email duplicado!"));
+
+        assertEquals(1, userRepository.count());
     }
 
     // ---------- GET ----------

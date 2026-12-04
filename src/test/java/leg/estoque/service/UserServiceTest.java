@@ -1,6 +1,7 @@
 package leg.estoque.service;
 
 import leg.estoque.dto.TrocarSenhaUser;
+import leg.estoque.exception.CampoDuplicado;
 import leg.estoque.exception.NaoEncontrado;
 import leg.estoque.model.User;
 import leg.estoque.repository.UserRepository;
@@ -29,16 +30,51 @@ class UserServiceTest {
 
     // ---------- criar ----------
 
+    private User novoUser(String email, String usuario) {
+        User user = new User();
+        user.setEmail(email);
+        user.setUsuario(usuario);
+        user.setPassword("123");
+        return user;
+    }
+
     @Test
-    @DisplayName("criar: deve salvar o usuário e retornar 201")
+    @DisplayName("criar: deve salvar o usuário e retornar 201 quando email e usuário são novos")
     void criar_deveSalvarERetornarCreated() {
-        User user = mock(User.class);
+        User user = novoUser("a@a.com", "andre");
 
         ResponseEntity<String> response = userService.criar(user);
 
         assertEquals(HttpStatus.CREATED, response.getStatusCode());
         assertEquals("Usuário criado com sucesso", response.getBody());
+        verify(userRepository).findByEmail("a@a.com");
+        verify(userRepository).existsByUsuario("andre");
         verify(userRepository).save(user);
+    }
+
+    @Test
+    @DisplayName("criar: deve lançar CampoDuplicado quando o email já existe")
+    void criar_emailDuplicado() {
+        when(userRepository.findByEmail("a@a.com")).thenReturn(mock(User.class));
+
+        CampoDuplicado ex = assertThrows(CampoDuplicado.class,
+                () -> userService.criar(novoUser("a@a.com", "andre")));
+
+        assertEquals("Email duplicado!", ex.getMessage());
+        verify(userRepository, never()).existsByUsuario(anyString());
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
+    @DisplayName("criar: deve lançar CampoDuplicado quando o nome de usuário já existe")
+    void criar_usuarioDuplicado() {
+        when(userRepository.existsByUsuario("andre")).thenReturn(true);
+
+        CampoDuplicado ex = assertThrows(CampoDuplicado.class,
+                () -> userService.criar(novoUser("novo@a.com", "andre")));
+
+        assertEquals("Usuário existente!", ex.getMessage());
+        verify(userRepository, never()).save(any(User.class));
     }
 
     // ---------- buscarPorId ----------

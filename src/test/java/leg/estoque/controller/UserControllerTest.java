@@ -2,6 +2,7 @@ package leg.estoque.controller;
 
 import leg.estoque.dto.DeletarUser;
 import leg.estoque.dto.TrocarSenhaUser;
+import leg.estoque.exception.CampoDuplicado;
 import leg.estoque.exception.NaoEncontrado;
 import leg.estoque.model.User;
 import leg.estoque.service.UserService;
@@ -86,6 +87,35 @@ class UserControllerTest {
 
         verifyNoInteractions(userService);
     }
+
+    @Test
+    @DisplayName("POST /api/users: 409 quando o email já existe")
+    void criar_emailDuplicado_deveRetornar409() throws Exception {
+        User user = criarUser(null, "a@a.com", "andre", "123");
+        when(userService.criar(any(User.class))).thenThrow(new CampoDuplicado("Email duplicado!"));
+
+        mockMvc.perform(post("/api/users")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(user)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.mensagem").value("Email duplicado!"));
+    }
+
+    @Test
+    @DisplayName("POST /api/users: 409 quando o nome de usuário já existe")
+    void criar_usuarioDuplicado_deveRetornar409() throws Exception {
+        User user = criarUser(null, "novo@a.com", "andre", "123");
+        when(userService.criar(any(User.class))).thenThrow(new CampoDuplicado("Usuário existente!"));
+
+        mockMvc.perform(post("/api/users")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(user)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.mensagem").value("Usuário existente!"));
+    }
+
 
     // ---------- GET /api/users/{id} ----------
 

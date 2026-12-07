@@ -1,6 +1,7 @@
 package leg.estoque.model;
 
 import jakarta.persistence.*;
+import leg.estoque.dto.UserRequest;
 
 @Entity
 @Table(name="users")
@@ -13,6 +14,16 @@ public class User {
     @Column(unique = true)
     private String usuario;
     private String password;
+
+    public User(UserRequest user) {
+        this.email = user.email();
+        this.usuario = user.usuario();
+        this.password = user.password();
+    }
+
+    public User() {
+
+    }
 
     public Long getId() {
         return id;

@@ -3,11 +3,16 @@ package leg.estoque.integration;
 import leg.estoque.model.User;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -18,17 +23,23 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 class UserApiIT extends AbstractIntegrationTest {
 
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
+    /** Cadastra direto no banco, já com a senha criptografada como a aplicação faria. */
     private User criarUsuario(String email, String usuario, String senha) {
         User user = new User();
         user.setEmail(email);
         user.setUsuario(usuario);
-        user.setPassword(senha);
+        user.setPassword(passwordEncoder.encode(senha));
         return userRepository.save(user);
     }
 
     // ---------- POST ----------
 
-    void criar_devePersistirNoBanco() throws Exception {
+    @Test
+    @DisplayName("POST /api/users: cria o usuário e grava a senha criptografada")
+    void criar_deveGravarSenhaCriptografada() throws Exception {
         String json = """
                 {"email":"a@a.com","usuario":"andre","password":"123"}
                 """;
@@ -42,7 +53,8 @@ class UserApiIT extends AbstractIntegrationTest {
         User salvo = userRepository.findByEmail("a@a.com");
         assertNotNull(salvo);
         assertEquals("andre", salvo.getUsuario());
-        assertEquals("123", salvo.getPassword());
+        assertNotEquals("123", salvo.getPassword());
+        assertTrue(passwordEncoder.matches("123", salvo.getPassword()));
     }
 
     @Test
@@ -106,15 +118,16 @@ class UserApiIT extends AbstractIntegrationTest {
     // ---------- GET ----------
 
     @Test
-    @DisplayName("GET /api/users/{id}: 200 com o usuário")
-    void buscarPorId_deveRetornarUsuario() throws Exception {
+    @DisplayName("GET /api/users/{id}: 200 com id, email e usuário, sem expor a senha")
+    void buscarPorId_naoExpoeSenha() throws Exception {
         User user = criarUsuario("a@a.com", "andre", "123");
 
         mockMvc.perform(get("/api/users/{id}", user.getId()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(user.getId().intValue()))
                 .andExpect(jsonPath("$.email").value("a@a.com"))
-                .andExpect(jsonPath("$.usuario").value("andre"));
+                .andExpect(jsonPath("$.usuario").value("andre"))
+                .andExpect(jsonPath("$.password").doesNotExist());
     }
 
     @Test
@@ -129,7 +142,7 @@ class UserApiIT extends AbstractIntegrationTest {
     // ---------- PUT (trocar senha) ----------
 
     @Test
-    @DisplayName("PUT /api/users: troca a senha no banco quando as credenciais conferem")
+    @DisplayName("PUT /api/users: grava a nova senha criptografada quando a senha antiga confere")
     void trocarSenha_deveAtualizarNoBanco() throws Exception {
         criarUsuario("a@a.com", "andre", "antiga");
 
@@ -143,7 +156,10 @@ class UserApiIT extends AbstractIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string("Usuário alterado"));
 
-        assertEquals("nova", userRepository.findByEmail("a@a.com").getPassword());
+        String hash = userRepository.findByEmail("a@a.com").getPassword();
+        assertNotEquals("nova", hash);
+        assertTrue(passwordEncoder.matches("nova", hash));
+        assertFalse(passwordEncoder.matches("antiga", hash));
     }
 
     @Test
@@ -161,13 +177,32 @@ class UserApiIT extends AbstractIntegrationTest {
                 .andExpect(status().isNotFound())
                 .andExpect(content().string("Usuário não encontrado ou credenciais incorretas"));
 
-        assertEquals("antiga", userRepository.findByEmail("a@a.com").getPassword());
+        String hash = userRepository.findByEmail("a@a.com").getPassword();
+        assertTrue(passwordEncoder.matches("antiga", hash));
+        assertFalse(passwordEncoder.matches("nova", hash));
+    }
+
+    @Test
+    @DisplayName("PUT /api/users: 404 com mensagem quando o email não existe")
+    void trocarSenha_emailInexistente() throws Exception {
+        String json = """
+                {"email":"x@x.com","senhaAntiga":"antiga","senhaNova":"nova"}
+                """;
+
+        mockMvc.perform(put("/api/users")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.mensagem").value("Usuário com esse email não encontrado!"));
+
+        assertEquals(0, userRepository.count());
     }
 
     // ---------- DELETE ----------
 
     @Test
-    @DisplayName("DELETE /api/users: remove o usuário do banco quando as credenciais conferem")
+    @DisplayName("DELETE /api/users: remove o usuário quando a senha confere com o hash")
     void deletar_deveRemoverDoBanco() throws Exception {
         criarUsuario("a@a.com", "andre", "123");
 

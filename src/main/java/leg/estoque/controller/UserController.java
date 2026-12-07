@@ -2,7 +2,8 @@ package leg.estoque.controller;
 
 import leg.estoque.dto.DeletarUser;
 import leg.estoque.dto.TrocarSenhaUser;
-import leg.estoque.model.User;
+import leg.estoque.dto.UserRequest;
+import leg.estoque.dto.UserResponse;
 import leg.estoque.service.UserService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -18,12 +19,12 @@ public class UserController {
     }
 
     @PostMapping("/users")
-    public ResponseEntity<String> Criar(@RequestBody User user){
+    public ResponseEntity<String> Criar(@RequestBody UserRequest user){
         return userService.criar(user);
     }
 
     @GetMapping("/users/{id}")
-    public ResponseEntity<User> BuscarPorId(@PathVariable Long id){
+    public ResponseEntity<UserResponse> BuscarPorId(@PathVariable Long id){
         return userService.buscarPorId(id);
     }
 

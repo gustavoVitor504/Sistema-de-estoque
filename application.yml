@@ -19,3 +19,12 @@ spring:
       pageable:
         default-page-size: 10
         max-page-size: 50
+
+jwt:
+  issuer: estoque-api
+  ttl-minutes: 60
+
+login:
+  janela-minutos: 15
+  max-tentativas-conta: 5
+  max-tentativas-ip: 20

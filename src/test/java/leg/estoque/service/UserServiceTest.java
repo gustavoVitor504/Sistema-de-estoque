@@ -116,7 +116,7 @@ class UserServiceTest {
     @Test
     @DisplayName("trocarSenha: deve gravar a nova senha criptografada quando a senha antiga confere")
     void trocarSenha_credenciaisCorretas() {
-        TrocarSenhaUser dto = new TrocarSenhaUser("a@a.com", "antiga", "nova");
+        TrocarSenhaUser dto = new TrocarSenhaUser("antiga", "nova");
         User existente = mock(User.class);
         lenient().when(existente.getEmail()).thenReturn("a@a.com");
         when(existente.getPassword()).thenReturn("hashAntigo");
@@ -124,7 +124,7 @@ class UserServiceTest {
         when(passwordEncoder.matches("antiga", "hashAntigo")).thenReturn(true);
         when(passwordEncoder.encode("nova")).thenReturn("hashNovo");
 
-        ResponseEntity<String> response = userService.trocarSenha(dto);
+        ResponseEntity<String> response = userService.trocarSenha("a@a.com",dto);
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertEquals("Usuário alterado", response.getBody());
@@ -134,14 +134,14 @@ class UserServiceTest {
     @Test
     @DisplayName("trocarSenha: deve retornar 404 e não alterar nada quando a senha antiga está errada")
     void trocarSenha_senhaAntigaIncorreta() {
-        TrocarSenhaUser dto = new TrocarSenhaUser("a@a.com", "errada", "nova");
+        TrocarSenhaUser dto = new TrocarSenhaUser( "errada", "nova");
         User existente = mock(User.class);
         lenient().when(existente.getEmail()).thenReturn("a@a.com");
         when(existente.getPassword()).thenReturn("hashAntigo");
         when(userRepository.findByEmail("a@a.com")).thenReturn(existente);
         when(passwordEncoder.matches("errada", "hashAntigo")).thenReturn(false);
 
-        ResponseEntity<String> response = userService.trocarSenha(dto);
+        ResponseEntity<String> response = userService.trocarSenha("a@a.com",dto);
 
         assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
         assertEquals("Usuário não encontrado ou credenciais incorretas", response.getBody());
@@ -152,10 +152,10 @@ class UserServiceTest {
     @Test
     @DisplayName("trocarSenha: deve lançar NaoEncontrado quando o email não existe")
     void trocarSenha_emailInexistente_lancaNaoEncontrado() {
-        TrocarSenhaUser dto = new TrocarSenhaUser("x@x.com", "antiga", "nova");
+        TrocarSenhaUser dto = new TrocarSenhaUser("antiga", "nova");
         when(userRepository.findByEmail("x@x.com")).thenReturn(null);
 
-        NaoEncontrado ex = assertThrows(NaoEncontrado.class, () -> userService.trocarSenha(dto));
+        NaoEncontrado ex = assertThrows(NaoEncontrado.class, () -> userService.trocarSenha("x@x.com" , dto));
 
         assertEquals("Usuário com esse email não encontrado!", ex.getMessage());
         verify(userRepository, never()).TrocarSenha(anyString(), anyString());

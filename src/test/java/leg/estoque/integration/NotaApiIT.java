@@ -32,7 +32,7 @@ class NotaApiIT extends AbstractIntegrationTest {
     void emitir_deveGerarNotaEBaixarEstoque() throws Exception {
         Long pedidoId = criarPedido(teclado.getId(), 3);
 
-        mockMvc.perform(post("/api/notas_fiscais/{pedidoId}", pedidoId))
+        autenticado(post("/api/notas_fiscais/{pedidoId}", pedidoId))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").isNumber())
                 .andExpect(jsonPath("$.pedido_id").value(pedidoId.intValue()))
@@ -48,7 +48,7 @@ class NotaApiIT extends AbstractIntegrationTest {
         Long pedidoId = criarPedido(teclado.getId(), 3);
         emitirNota(pedidoId);
 
-        mockMvc.perform(post("/api/notas_fiscais/{pedidoId}", pedidoId))
+        autenticado(post("/api/notas_fiscais/{pedidoId}", pedidoId))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.mensagem").value("Pedido já possui nota fiscal"));
@@ -60,7 +60,7 @@ class NotaApiIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("POST /api/notas_fiscais/{pedidoId}: 404 quando o pedido não existe")
     void emitir_pedidoInexistente() throws Exception {
-        mockMvc.perform(post("/api/notas_fiscais/{pedidoId}", 9999))
+        autenticado(post("/api/notas_fiscais/{pedidoId}", 9999))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404))
                 .andExpect(jsonPath("$.mensagem").value("Pedido não encontrado"));
@@ -79,7 +79,7 @@ class NotaApiIT extends AbstractIntegrationTest {
         emitirNota(pedidoA);
         assertEquals(2, estoqueAtual());
 
-        mockMvc.perform(post("/api/notas_fiscais/{pedidoId}", pedidoB))
+        autenticado(post("/api/notas_fiscais/{pedidoId}", pedidoB))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.mensagem").value("Estoque insuficiente: Teclado"));
@@ -96,7 +96,7 @@ class NotaApiIT extends AbstractIntegrationTest {
         Long pedidoId = criarPedido(teclado.getId(), 3);
         Long notaId = emitirNota(pedidoId);
 
-        mockMvc.perform(get("/api/notas_fiscais/{id}", notaId))
+        autenticado(get("/api/notas_fiscais/{id}", notaId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(notaId.intValue()))
                 .andExpect(jsonPath("$.pedido_id").value(pedidoId.intValue()))
@@ -106,7 +106,7 @@ class NotaApiIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("GET /api/notas_fiscais/{id}: 404 quando não existe")
     void buscarPorId_naoEncontrada() throws Exception {
-        mockMvc.perform(get("/api/notas_fiscais/{id}", 9999))
+        autenticado(get("/api/notas_fiscais/{id}", 9999))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404))
                 .andExpect(jsonPath("$.mensagem").value("Nota fiscal não encontrada"));
@@ -118,7 +118,7 @@ class NotaApiIT extends AbstractIntegrationTest {
         emitirNota(criarPedido(teclado.getId(), 2));
         emitirNota(criarPedido(teclado.getId(), 3));
 
-        mockMvc.perform(get("/api/notas_fiscais").param("page", "0").param("size", "1"))
+        autenticado(get("/api/notas_fiscais").param("page", "0").param("size", "1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content", hasSize(1)))
                 .andExpect(jsonPath("$.page.size").value(1))
@@ -129,7 +129,7 @@ class NotaApiIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("GET /api/notas_fiscais: 200 com conteúdo vazio quando não há notas")
     void listar_vazio() throws Exception {
-        mockMvc.perform(get("/api/notas_fiscais"))
+        autenticado(get("/api/notas_fiscais"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content", hasSize(0)))
                 .andExpect(jsonPath("$.page.totalElements").value(0));

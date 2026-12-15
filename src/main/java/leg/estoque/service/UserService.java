@@ -12,8 +12,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
-import java.util.Objects;
-
 @Service
 public class UserService {
 
@@ -48,18 +46,15 @@ public class UserService {
         return ResponseEntity.status(HttpStatus.OK).body(new UserResponse(user.getId(),user.getEmail(),user.getUsuario()));
     }
 
-    public ResponseEntity<String> trocarSenha(TrocarSenhaUser user){
-        User verificacao = userRepository.findByEmail(user.email());
-
-        if(verificacao == null){
+    public ResponseEntity<String> trocarSenha(String email, TrocarSenhaUser request){
+        User user = userRepository.findByEmail(email);
+        if (user == null) {
             throw new NaoEncontrado("Usuário com esse email não encontrado!");
         }
-
-        if(Objects.equals(verificacao.getEmail(), user.email()) && passwordEncoder.matches(user.senhaAntiga() ,verificacao.getPassword())){
-            userRepository.TrocarSenha(user.email(), passwordEncoder.encode(user.senhaNova()));
+        if (passwordEncoder.matches(request.senhaAntiga(), user.getPassword())) {
+            userRepository.TrocarSenha(email, passwordEncoder.encode(request.senhaNova()));
             return ResponseEntity.status(HttpStatus.OK).body("Usuário alterado");
         }
-
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Usuário não encontrado ou credenciais incorretas");
     }
 

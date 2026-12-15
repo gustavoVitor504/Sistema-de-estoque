@@ -122,7 +122,7 @@ class UserApiIT extends AbstractIntegrationTest {
     void buscarPorId_naoExpoeSenha() throws Exception {
         User user = criarUsuario("a@a.com", "andre", "123");
 
-        mockMvc.perform(get("/api/users/{id}", user.getId()))
+        autenticado(get("/api/users/{id}", user.getId()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(user.getId().intValue()))
                 .andExpect(jsonPath("$.email").value("a@a.com"))
@@ -133,7 +133,7 @@ class UserApiIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("GET /api/users/{id}: 404 quando não existe")
     void buscarPorId_naoEncontrado() throws Exception {
-        mockMvc.perform(get("/api/users/{id}", 9999))
+        autenticado(get("/api/users/{id}", 9999))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404))
                 .andExpect(jsonPath("$.mensagem").value("Usuário não encontrado!"));
@@ -150,7 +150,7 @@ class UserApiIT extends AbstractIntegrationTest {
                 {"email":"a@a.com","senhaAntiga":"antiga","senhaNova":"nova"}
                 """;
 
-        mockMvc.perform(put("/api/users")
+        autenticadoComo("a@a.com", put("/api/users")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json))
                 .andExpect(status().isOk())
@@ -171,7 +171,7 @@ class UserApiIT extends AbstractIntegrationTest {
                 {"email":"a@a.com","senhaAntiga":"errada","senhaNova":"nova"}
                 """;
 
-        mockMvc.perform(put("/api/users")
+        autenticadoComo("a@a.com", put("/api/users")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json))
                 .andExpect(status().isNotFound())
@@ -189,7 +189,7 @@ class UserApiIT extends AbstractIntegrationTest {
                 {"email":"x@x.com","senhaAntiga":"antiga","senhaNova":"nova"}
                 """;
 
-        mockMvc.perform(put("/api/users")
+        autenticadoComo("a@a.com", put("/api/users")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json))
                 .andExpect(status().isNotFound())
@@ -210,7 +210,7 @@ class UserApiIT extends AbstractIntegrationTest {
                 {"email":"a@a.com","password":"123"}
                 """;
 
-        mockMvc.perform(delete("/api/users")
+        autenticadoComo("a@a.com", delete("/api/users")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json))
                 .andExpect(status().isOk())
@@ -228,7 +228,7 @@ class UserApiIT extends AbstractIntegrationTest {
                 {"email":"a@a.com","password":"errada"}
                 """;
 
-        mockMvc.perform(delete("/api/users")
+        autenticadoComo("a@a.com", delete("/api/users")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json))
                 .andExpect(status().isNotFound())
@@ -244,7 +244,7 @@ class UserApiIT extends AbstractIntegrationTest {
                 {"email":"x@x.com","password":"123"}
                 """;
 
-        mockMvc.perform(delete("/api/users")
+        autenticadoComo("x@x.com", delete("/api/users")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json))
                 .andExpect(status().isNotFound())

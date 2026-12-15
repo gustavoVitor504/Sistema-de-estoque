@@ -1,5 +1,6 @@
 package leg.estoque.controller;
 
+import leg.estoque.config.SecurityConfig;
 import leg.estoque.dto.UserRequest;
 import leg.estoque.dto.UserResponse;
 import leg.estoque.exception.CampoDuplicado;
@@ -11,18 +12,22 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(UserController.class)
+@Import(SecurityConfig.class)
 class UserControllerTest {
 
     @Autowired
@@ -30,6 +35,9 @@ class UserControllerTest {
 
     @MockitoBean
     private UserService userService;
+
+    @MockitoBean
+    private JwtDecoder jwtDecoder;
 
     // ---------- POST /api/users ----------
 
@@ -114,7 +122,8 @@ class UserControllerTest {
         when(userService.buscarPorId(1L)).thenReturn(
                 ResponseEntity.status(HttpStatus.OK).body(new UserResponse(1L, "a@a.com", "andre")));
 
-        mockMvc.perform(get("/api/users/1"))
+        mockMvc.perform(get("/api/users/1")
+                        .with(jwt().jwt(jwt -> jwt.subject("a@a.com"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(1))
                 .andExpect(jsonPath("$.email").value("a@a.com"))
@@ -127,7 +136,8 @@ class UserControllerTest {
     void buscarPorId_naoEncontrado_deveRetornar404() throws Exception {
         when(userService.buscarPorId(99L)).thenThrow(new NaoEncontrado("Usuário não encontrado!"));
 
-        mockMvc.perform(get("/api/users/99"))
+        mockMvc.perform(get("/api/users/99")
+                        .with(jwt().jwt(jwt -> jwt.subject("a@a.com"))))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404))
                 .andExpect(jsonPath("$.mensagem").value("Usuário não encontrado!"));
@@ -136,7 +146,8 @@ class UserControllerTest {
     @Test
     @DisplayName("GET /api/users/{id}: 400 quando o id não é numérico")
     void buscarPorId_idInvalido_deveRetornar400() throws Exception {
-        mockMvc.perform(get("/api/users/abc"))
+        mockMvc.perform(get("/api/users/abc")
+                        .with(jwt().jwt(jwt -> jwt.subject("a@a.com"))))
                 .andExpect(status().isBadRequest());
 
         verifyNoInteractions(userService);
@@ -147,30 +158,32 @@ class UserControllerTest {
     @Test
     @DisplayName("PUT /api/users: 200 quando as credenciais conferem")
     void trocarSenha_deveRetornar200() throws Exception {
-        TrocarSenhaUser dto = new TrocarSenhaUser("a@a.com", "antiga", "nova");
-        when(userService.trocarSenha(dto))
+        TrocarSenhaUser dto = new TrocarSenhaUser( "antiga", "nova");
+        when(userService.trocarSenha("a@a.com",dto))
                 .thenReturn(ResponseEntity.status(HttpStatus.OK).body("Usuário alterado"));
 
         mockMvc.perform(put("/api/users")
+                        .with(jwt().jwt(jwt -> jwt.subject("a@a.com")))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"email":"a@a.com","senhaAntiga":"antiga","senhaNova":"nova"}
-                                """))
+                        {"email":"a@a.com","senhaAntiga":"antiga","senhaNova":"nova"}
+                        """))
                 .andExpect(status().isOk())
                 .andExpect(content().string("Usuário alterado"));
 
-        verify(userService).trocarSenha(dto);
+        verify(userService).trocarSenha("a@a.com",dto);
     }
 
     @Test
     @DisplayName("PUT /api/users: 404 quando as credenciais estão incorretas")
     void trocarSenha_credenciaisIncorretas_deveRetornar404() throws Exception {
-        TrocarSenhaUser dto = new TrocarSenhaUser("a@a.com", "errada", "nova");
-        when(userService.trocarSenha(dto))
+        TrocarSenhaUser dto = new TrocarSenhaUser("errada", "nova");
+        when(userService.trocarSenha("a@a.com",dto))
                 .thenReturn(ResponseEntity.status(HttpStatus.NOT_FOUND)
                         .body("Usuário não encontrado ou credenciais incorretas"));
 
         mockMvc.perform(put("/api/users")
+                        .with(jwt().jwt(jwt -> jwt.subject("a@a.com")))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"email":"a@a.com","senhaAntiga":"errada","senhaNova":"nova"}
@@ -182,11 +195,12 @@ class UserControllerTest {
     @Test
     @DisplayName("PUT /api/users: 404 com mensagem quando o email não existe")
     void trocarSenha_emailInexistente_deveRetornar404() throws Exception {
-        TrocarSenhaUser dto = new TrocarSenhaUser("x@x.com", "antiga", "nova");
-        when(userService.trocarSenha(dto))
+        TrocarSenhaUser dto = new TrocarSenhaUser( "antiga", "nova");
+        when(userService.trocarSenha("x@x.com",dto))
                 .thenThrow(new NaoEncontrado("Usuário com esse email não encontrado!"));
 
         mockMvc.perform(put("/api/users")
+                        .with(jwt().jwt(jwt -> jwt.subject("x@x.com")))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"email":"x@x.com","senhaAntiga":"antiga","senhaNova":"nova"}
@@ -200,6 +214,7 @@ class UserControllerTest {
     @DisplayName("PUT /api/users: 400 quando o JSON é inválido")
     void trocarSenha_jsonInvalido_deveRetornar400() throws Exception {
         mockMvc.perform(put("/api/users")
+                        .with(jwt().jwt(jwt -> jwt.subject("a@a.com")))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{ json quebrado"))
                 .andExpect(status().isBadRequest());
@@ -216,6 +231,7 @@ class UserControllerTest {
                 .thenReturn(ResponseEntity.status(HttpStatus.OK).body("Usuário deletado com sucesso"));
 
         mockMvc.perform(delete("/api/users")
+                        .with(jwt().jwt(jwt -> jwt.subject("a@a.com")))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"email":"a@a.com","password":"123"}
@@ -234,6 +250,7 @@ class UserControllerTest {
                         .body("Usuário não encontrado ou credenciais incorretas"));
 
         mockMvc.perform(delete("/api/users")
+                        .with(jwt().jwt(jwt -> jwt.subject("a@a.com")))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"email":"a@a.com","password":"errada"}

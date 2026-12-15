@@ -1,5 +1,6 @@
 package leg.estoque.controller;
 
+import leg.estoque.config.SecurityConfig;
 import leg.estoque.exception.NaoEncontrado;
 import leg.estoque.model.Produto;
 import leg.estoque.service.ProdutoService;
@@ -8,10 +9,12 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.ObjectMapper;
@@ -22,10 +25,12 @@ import java.util.List;
 import static org.hamcrest.Matchers.hasSize;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(ProdutoController.class)
+@Import(SecurityConfig.class)
 class ProdutoControllerTest {
 
     @Autowired
@@ -36,6 +41,9 @@ class ProdutoControllerTest {
 
     @MockitoBean
     private ProdutoService produtoService;
+
+    @MockitoBean
+    private JwtDecoder jwtDecoder;
 
     private Produto criarProduto(Long id, String codigo, String nome, String preco, int estoque) {
         Produto p = new Produto();
@@ -55,6 +63,7 @@ class ProdutoControllerTest {
         Produto produto = criarProduto(null, "P001", "Teclado", "99.90", 10);
 
         mockMvc.perform(post("/api/produtos")
+                        .with(jwt().jwt(jwt -> jwt.subject("a@a.com")))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(produto)))
                 .andExpect(status().isOk())
@@ -72,6 +81,7 @@ class ProdutoControllerTest {
     @DisplayName("POST /api/produtos: 400 quando o JSON é inválido")
     void salvar_jsonInvalido_deveRetornar400() throws Exception {
         mockMvc.perform(post("/api/produtos")
+                        .with(jwt().jwt(jwt -> jwt.subject("a@a.com")))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{ json quebrado"))
                 .andExpect(status().isBadRequest());
@@ -83,6 +93,7 @@ class ProdutoControllerTest {
     @DisplayName("POST /api/produtos: 415 quando o Content-Type não é JSON")
     void salvar_contentTypeInvalido_deveRetornar415() throws Exception {
         mockMvc.perform(post("/api/produtos")
+                        .with(jwt().jwt(jwt -> jwt.subject("a@a.com")))
                         .contentType(MediaType.TEXT_PLAIN)
                         .content("qualquer coisa"))
                 .andExpect(status().isUnsupportedMediaType());
@@ -102,7 +113,8 @@ class ProdutoControllerTest {
                         criarProduto(2L, "P002", "Mouse", "49.90", 5)
                 ), pageable, 2));
 
-        mockMvc.perform(get("/api/produtos"))
+        mockMvc.perform(get("/api/produtos")
+                        .with(jwt().jwt(jwt -> jwt.subject("a@a.com"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content", hasSize(2)))
                 .andExpect(jsonPath("$.content[0].id").value(1))
@@ -123,7 +135,8 @@ class ProdutoControllerTest {
         when(produtoService.listar(any(), any(), any(), any(), any(Pageable.class)))
                 .thenReturn(new PageImpl<Produto>(List.of(), PageRequest.of(0, 10), 0));
 
-        mockMvc.perform(get("/api/produtos"))
+        mockMvc.perform(get("/api/produtos")
+                        .with(jwt().jwt(jwt -> jwt.subject("a@a.com"))))
                 .andExpect(status().isOk());
 
         ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
@@ -146,7 +159,8 @@ class ProdutoControllerTest {
                         .param("precoMax", "200")
                         .param("emEstoque", "true")
                         .param("page", "1")
-                        .param("size", "5"))
+                        .param("size", "5")
+                        .with(jwt().jwt(jwt -> jwt.subject("a@a.com"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content", hasSize(1)))
                 .andExpect(jsonPath("$.content[0].nome").value("Teclado"))
@@ -168,7 +182,8 @@ class ProdutoControllerTest {
         when(produtoService.listar(any(), any(), any(), any(), any(Pageable.class)))
                 .thenReturn(new PageImpl<Produto>(List.of(), PageRequest.of(0, 10), 0));
 
-        mockMvc.perform(get("/api/produtos").param("nome", "inexistente"))
+        mockMvc.perform(get("/api/produtos").param("nome", "inexistente")
+                        .with(jwt().jwt(jwt -> jwt.subject("a@a.com"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content", hasSize(0)))
                 .andExpect(jsonPath("$.page.totalElements").value(0));
@@ -177,7 +192,8 @@ class ProdutoControllerTest {
     @Test
     @DisplayName("GET /api/produtos: 400 quando precoMin não é numérico")
     void listar_precoMinInvalido_deveRetornar400() throws Exception {
-        mockMvc.perform(get("/api/produtos").param("precoMin", "abc"))
+        mockMvc.perform(get("/api/produtos").param("precoMin", "abc")
+                        .with(jwt().jwt(jwt -> jwt.subject("a@a.com"))))
                 .andExpect(status().isBadRequest());
 
         verifyNoInteractions(produtoService);
@@ -186,7 +202,8 @@ class ProdutoControllerTest {
     @Test
     @DisplayName("GET /api/produtos: 400 quando emEstoque não é booleano")
     void listar_emEstoqueInvalido_deveRetornar400() throws Exception {
-        mockMvc.perform(get("/api/produtos").param("emEstoque", "talvez"))
+        mockMvc.perform(get("/api/produtos").param("emEstoque", "talvez")
+                        .with(jwt().jwt(jwt -> jwt.subject("a@a.com"))))
                 .andExpect(status().isBadRequest());
 
         verifyNoInteractions(produtoService);
@@ -199,7 +216,8 @@ class ProdutoControllerTest {
     void listarPorId_deveRetornar200() throws Exception {
         when(produtoService.listarPorId(1L)).thenReturn(criarProduto(1L, "P001", "Teclado", "99.90", 10));
 
-        mockMvc.perform(get("/api/produtos/1"))
+        mockMvc.perform(get("/api/produtos/1")
+                        .with(jwt().jwt(jwt -> jwt.subject("a@a.com"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(1))
                 .andExpect(jsonPath("$.codigoProduto").value("P001"))
@@ -213,7 +231,8 @@ class ProdutoControllerTest {
     void listarPorId_naoEncontrado_deveRetornar404() throws Exception {
         when(produtoService.listarPorId(99L)).thenThrow(new NaoEncontrado("Produto não encontrado!"));
 
-        mockMvc.perform(get("/api/produtos/99"))
+        mockMvc.perform(get("/api/produtos/99")
+                        .with(jwt().jwt(jwt -> jwt.subject("a@a.com"))))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404))
                 .andExpect(jsonPath("$.mensagem").value("Produto não encontrado!"));
@@ -222,7 +241,8 @@ class ProdutoControllerTest {
     @Test
     @DisplayName("GET /api/produtos/{id}: 400 quando o id não é numérico")
     void listarPorId_idInvalido_deveRetornar400() throws Exception {
-        mockMvc.perform(get("/api/produtos/abc"))
+        mockMvc.perform(get("/api/produtos/abc")
+                        .with(jwt().jwt(jwt -> jwt.subject("a@a.com"))))
                 .andExpect(status().isBadRequest());
 
         verifyNoInteractions(produtoService);
@@ -233,7 +253,8 @@ class ProdutoControllerTest {
     @Test
     @DisplayName("DELETE /api/produtos/{id}: 200 com mensagem de sucesso")
     void excluirPorId_deveRetornarMensagem() throws Exception {
-        mockMvc.perform(delete("/api/produtos/1"))
+        mockMvc.perform(delete("/api/produtos/1")
+                    .with(jwt().jwt(jwt -> jwt.subject("a@a.com"))))
                 .andExpect(status().isOk())
                 .andExpect(content().string("Produto deletado com sucesso"));
 

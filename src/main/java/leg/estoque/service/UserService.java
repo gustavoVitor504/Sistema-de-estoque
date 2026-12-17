@@ -1,59 +1,68 @@
 package leg.estoque.service;
 
 import leg.estoque.dto.TrocarSenhaUser;
+import leg.estoque.dto.UserRequest;
+import leg.estoque.dto.UserResponse;
 import leg.estoque.exception.CampoDuplicado;
 import leg.estoque.exception.NaoEncontrado;
+import leg.estoque.model.Role;
 import leg.estoque.model.User;
 import leg.estoque.repository.UserRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-
-import java.util.Objects;
 
 @Service
 public class UserService {
 
     private final UserRepository userRepository;
 
-    public UserService( UserRepository userRepository){
+    private final PasswordEncoder passwordEncoder;
+
+    public UserService( UserRepository userRepository , PasswordEncoder passwordEncoder){
         this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
     }
 
-    public ResponseEntity<String> criar(User user){
-        if(userRepository.findByEmail(user.getEmail()) != null){
+    public ResponseEntity<String> criar(UserRequest user){
+
+        if(userRepository.findByEmail(user.email()) != null){
             throw new CampoDuplicado("Email duplicado!");
         }
-        if(userRepository.existsByUsuario(user.getUsuario())){
+
+        User usuario = new User(user);
+        if(userRepository.existsByUsuario(usuario.getUsuario())){
             throw new CampoDuplicado("Usuário existente!");
         }
-        userRepository.save(user);
+        usuario.setPassword(passwordEncoder.encode(usuario.getPassword()));
+        usuario.getRoles().add(Role.USER);
+        userRepository.save(usuario);
         return ResponseEntity.status(HttpStatus.CREATED).body("Usuário criado com sucesso");
     }
 
-    public ResponseEntity<User> buscarPorId(Long id){
-        return ResponseEntity.status(HttpStatus.OK).body(userRepository.findById(id).
-                orElseThrow(()-> new NaoEncontrado("Usuário não encontrado!")));
+    public ResponseEntity<UserResponse> buscarPorId(Long id){
+
+        User user = userRepository.findById(id).
+                orElseThrow(()-> new NaoEncontrado("Usuário não encontrado!"));
+        return ResponseEntity.status(HttpStatus.OK).body(new UserResponse(user.getId(),user.getEmail(),user.getUsuario()));
     }
 
-    public ResponseEntity<String> trocarSenha(TrocarSenhaUser user){
-        User verificacao = userRepository.findByEmail(user.email());
-
-        if(verificacao.getEmail() == null){
+    public ResponseEntity<String> trocarSenha(String email, TrocarSenhaUser request){
+        User user = userRepository.findByEmail(email);
+        if (user == null) {
             throw new NaoEncontrado("Usuário com esse email não encontrado!");
         }
-
-        if(Objects.equals(verificacao.getEmail(), user.email()) && Objects.equals(verificacao.getPassword(), user.senhaAntiga())){
-            userRepository.TrocarSenha(user.email(), user.senhaNova());
+        if (passwordEncoder.matches(request.senhaAntiga(), user.getPassword())) {
+            userRepository.TrocarSenha(email, passwordEncoder.encode(request.senhaNova()));
             return ResponseEntity.status(HttpStatus.OK).body("Usuário alterado");
         }
-
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Usuário não encontrado ou credenciais incorretas");
     }
 
     public ResponseEntity<String> deletar(String email , String senha){
         User user = userRepository.findByEmail(email);
-        if(user != null && Objects.equals(user.getPassword(),senha)){
+        if(user != null && passwordEncoder.matches(senha , user.getPassword())){
             userRepository.delete(user);
             return ResponseEntity.status(HttpStatus.OK).body("Usuário deletado com sucesso");
         }

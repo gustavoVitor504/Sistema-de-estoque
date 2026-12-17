@@ -39,9 +39,9 @@ class PedidoApiIT extends AbstractIntegrationTest {
                 {"itens":[{"produtoId":%d,"quantidade":2},{"produtoId":%d,"quantidade":1}]}
                 """.formatted(teclado.getId(), mouse.getId());
 
-        mockMvc.perform(post("/api/pedidos")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(body))
+        autenticado(post("/api/pedidos")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").isNumber())
                 .andExpect(jsonPath("$.valor").value(20.00)); // 2 x 5,00 + 1 x 10,00
@@ -64,9 +64,9 @@ class PedidoApiIT extends AbstractIntegrationTest {
                 {"itens":[{"produtoId":9999,"quantidade":1}]}
                 """;
 
-        mockMvc.perform(post("/api/pedidos")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(body))
+        autenticado(post("/api/pedidos")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404))
                 .andExpect(jsonPath("$.mensagem").value("Produto não encontrado"));
@@ -81,9 +81,9 @@ class PedidoApiIT extends AbstractIntegrationTest {
                 {"itens":[{"produtoId":%d,"quantidade":11}]}
                 """.formatted(teclado.getId());
 
-        mockMvc.perform(post("/api/pedidos")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(body))
+        autenticado(post("/api/pedidos")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.mensagem").value("Estoque insuficiente: Teclado"));
@@ -98,7 +98,7 @@ class PedidoApiIT extends AbstractIntegrationTest {
     void buscarPorId_deveRetornarPedido() throws Exception {
         Long pedidoId = criarPedido(teclado.getId(), 3);
 
-        mockMvc.perform(get("/api/pedidos/{id}", pedidoId))
+        autenticado(get("/api/pedidos/{id}", pedidoId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(pedidoId.intValue()))
                 .andExpect(jsonPath("$.valor").value(15.00));
@@ -107,7 +107,7 @@ class PedidoApiIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("GET /api/pedidos/{id}: 404 quando não existe")
     void buscarPorId_naoEncontrado() throws Exception {
-        mockMvc.perform(get("/api/pedidos/{id}", 9999))
+        autenticado(get("/api/pedidos/{id}", 9999))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404))
                 .andExpect(jsonPath("$.mensagem").value("Pedido não encontrado!"));
@@ -120,14 +120,14 @@ class PedidoApiIT extends AbstractIntegrationTest {
         criarPedido(teclado.getId(), 2);
         criarPedido(mouse.getId(), 1);
 
-        mockMvc.perform(get("/api/pedidos").param("page", "0").param("size", "2"))
+        autenticado(get("/api/pedidos").param("page", "0").param("size", "2"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content", hasSize(2)))
                 .andExpect(jsonPath("$.page.size").value(2))
                 .andExpect(jsonPath("$.page.totalElements").value(3))
                 .andExpect(jsonPath("$.page.totalPages").value(2));
 
-        mockMvc.perform(get("/api/pedidos").param("page", "1").param("size", "2"))
+        autenticado(get("/api/pedidos").param("page", "1").param("size", "2"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content", hasSize(1)));
     }
@@ -135,7 +135,7 @@ class PedidoApiIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("GET /api/pedidos: 200 com conteúdo vazio quando não há pedidos")
     void listar_vazio() throws Exception {
-        mockMvc.perform(get("/api/pedidos"))
+        autenticado(get("/api/pedidos"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content", hasSize(0)))
                 .andExpect(jsonPath("$.page.totalElements").value(0));
@@ -148,7 +148,7 @@ class PedidoApiIT extends AbstractIntegrationTest {
     void deletar_deveRemoverPedido() throws Exception {
         Long pedidoId = criarPedido(teclado.getId(), 2);
 
-        mockMvc.perform(delete("/api/pedidos/{id}", pedidoId))
+        autenticado(delete("/api/pedidos/{id}", pedidoId))
                 .andExpect(status().isOk())
                 .andExpect(content().string("Pedido deletado com sucesso"));
 
@@ -161,7 +161,7 @@ class PedidoApiIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("DELETE /api/pedidos/{id}: 404 quando o pedido não existe")
     void deletar_naoEncontrado() throws Exception {
-        mockMvc.perform(delete("/api/pedidos/{id}", 9999))
+        autenticado(delete("/api/pedidos/{id}", 9999))
                 .andExpect(status().isNotFound())
                 .andExpect(content().string("Pedido não encontrado!"));
     }

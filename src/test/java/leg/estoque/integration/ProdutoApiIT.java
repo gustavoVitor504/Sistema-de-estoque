@@ -39,9 +39,9 @@ class ProdutoApiIT extends AbstractIntegrationTest {
                 {"codigoProduto":"P100","nome":"Headset","preco":99.90,"estoque":7}
                 """;
 
-        mockMvc.perform(post("/api/produtos")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json))
+        autenticado(post("/api/produtos")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json))
                 .andExpect(status().isOk())
                 .andExpect(content().string("Produto salvo com sucesso"));
 
@@ -62,7 +62,7 @@ class ProdutoApiIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("GET /api/produtos/{id}: 200 com os dados vindos do banco")
     void listarPorId_deveRetornarProduto() throws Exception {
-        mockMvc.perform(get("/api/produtos/{id}", teclado.getId()))
+        autenticado(get("/api/produtos/{id}", teclado.getId()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(teclado.getId().intValue()))
                 .andExpect(jsonPath("$.codigoProduto").value("P001"))
@@ -74,7 +74,7 @@ class ProdutoApiIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("GET /api/produtos/{id}: 404 com mensagem quando não existe")
     void listarPorId_naoEncontrado() throws Exception {
-        mockMvc.perform(get("/api/produtos/{id}", 9999))
+        autenticado(get("/api/produtos/{id}", 9999))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404))
                 .andExpect(jsonPath("$.mensagem").value("Produto não encontrado!"));
@@ -85,7 +85,7 @@ class ProdutoApiIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("GET /api/produtos: lista paginada com metadados")
     void listar_comPaginacao() throws Exception {
-        mockMvc.perform(get("/api/produtos").param("page", "0").param("size", "2"))
+        autenticado(get("/api/produtos").param("page", "0").param("size", "2"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content", hasSize(2)))
                 .andExpect(jsonPath("$.page.size").value(2))
@@ -93,7 +93,7 @@ class ProdutoApiIT extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.page.totalElements").value(3))
                 .andExpect(jsonPath("$.page.totalPages").value(2));
 
-        mockMvc.perform(get("/api/produtos").param("page", "1").param("size", "2"))
+        autenticado(get("/api/produtos").param("page", "1").param("size", "2"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content", hasSize(1)))
                 .andExpect(jsonPath("$.page.number").value(1));
@@ -102,7 +102,7 @@ class ProdutoApiIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("GET /api/produtos?nome=: filtra por nome sem diferenciar maiúsculas")
     void listar_filtraPorNome() throws Exception {
-        mockMvc.perform(get("/api/produtos").param("nome", "MOUSE"))
+        autenticado(get("/api/produtos").param("nome", "MOUSE"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content", hasSize(1)))
                 .andExpect(jsonPath("$.content[0].nome").value("Mouse"))
@@ -112,7 +112,7 @@ class ProdutoApiIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("GET /api/produtos?emEstoque=true: exclui produtos sem estoque")
     void listar_filtraEmEstoque() throws Exception {
-        mockMvc.perform(get("/api/produtos").param("emEstoque", "true"))
+        autenticado(get("/api/produtos").param("emEstoque", "true"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content", hasSize(2)))
                 .andExpect(jsonPath("$.page.totalElements").value(2));
@@ -121,7 +121,7 @@ class ProdutoApiIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("GET /api/produtos?precoMin&precoMax: filtra por faixa de preço")
     void listar_filtraPorFaixaDePreco() throws Exception {
-        mockMvc.perform(get("/api/produtos").param("precoMin", "200").param("precoMax", "500"))
+        autenticado(get("/api/produtos").param("precoMin", "200").param("precoMax", "500"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content", hasSize(1)))
                 .andExpect(jsonPath("$.content[0].nome").value("Teclado"));
@@ -130,7 +130,7 @@ class ProdutoApiIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("GET /api/produtos: filtros sem correspondência retornam página vazia")
     void listar_semResultados() throws Exception {
-        mockMvc.perform(get("/api/produtos").param("nome", "inexistente"))
+        autenticado(get("/api/produtos").param("nome", "inexistente"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content", hasSize(0)))
                 .andExpect(jsonPath("$.page.totalElements").value(0));
@@ -141,7 +141,7 @@ class ProdutoApiIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("DELETE /api/produtos/{id}: deve remover o produto do banco")
     void excluir_deveRemoverDoBanco() throws Exception {
-        mockMvc.perform(delete("/api/produtos/{id}", teclado.getId()))
+        autenticado(delete("/api/produtos/{id}", teclado.getId()))
                 .andExpect(status().isOk())
                 .andExpect(content().string("Produto deletado com sucesso"));
 

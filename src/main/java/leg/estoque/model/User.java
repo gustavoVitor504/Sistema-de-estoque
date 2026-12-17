@@ -1,6 +1,10 @@
 package leg.estoque.model;
 
 import jakarta.persistence.*;
+import leg.estoque.dto.UserRequest;
+
+import java.util.HashSet;
+import java.util.Set;
 
 @Entity
 @Table(name="users")
@@ -13,6 +17,21 @@ public class User {
     @Column(unique = true)
     private String usuario;
     private String password;
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "user_roles", joinColumns = @JoinColumn(name = "user_id"))
+    @Enumerated(EnumType.STRING)
+    @Column(name = "role", nullable = false)
+    private Set<Role> roles = new HashSet<>();
+
+    public User(UserRequest user) {
+        this.email = user.email();
+        this.usuario = user.usuario();
+        this.password = user.password();
+    }
+
+    public User() {
+
+    }
 
     public Long getId() {
         return id;
@@ -44,6 +63,10 @@ public class User {
 
     public void setPassword(String password) {
         this.password = password;
+    }
+
+    public Set<Role> getRoles() {
+        return roles;
     }
 
     @Override

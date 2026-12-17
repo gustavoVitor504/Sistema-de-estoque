@@ -4,6 +4,7 @@ import leg.estoque.config.SecurityConfig;
 import leg.estoque.dto.NotaFiscalResponse;
 import leg.estoque.exception.EstoqueInsuficiente;
 import leg.estoque.exception.NaoEncontrado;
+import leg.estoque.security.JwtUserConverter;
 import leg.estoque.service.NotaService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -21,6 +22,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.math.BigDecimal;
 import java.util.List;
 
+import static leg.estoque.testsupport.Autenticacao.*;
 import static org.hamcrest.Matchers.hasSize;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.*;
@@ -43,6 +45,11 @@ class NotaControllerTest {
     @MockitoBean
     private JwtDecoder jwtDecoder;
 
+
+    @MockitoBean
+    private JwtUserConverter jwtUserConverter;
+
+
     // ---------- POST /api/notas_fiscais/{pedidoId} ----------
 
     @Test
@@ -50,8 +57,7 @@ class NotaControllerTest {
     void emitir_deveRetornar201() throws Exception {
         when(notaService.emitir(10L)).thenReturn(new NotaFiscalResponse(1L, 10L, new BigDecimal("100.00")));
 
-        mockMvc.perform(post("/api/notas_fiscais/10")
-                        .with(jwt().jwt(jwt -> jwt.subject("a@a.com"))))
+        mockMvc.perform(post("/api/notas_fiscais/10").with(comoFunc()))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(1))
                 .andExpect(jsonPath("$.pedido_id").value(10))
@@ -61,12 +67,20 @@ class NotaControllerTest {
     }
 
     @Test
+    @DisplayName("POST /api/notas_fiscais/{pedidoId}: ADMIN também pode emitir")
+    void emitir_admin_deveRetornar201() throws Exception {
+        when(notaService.emitir(10L)).thenReturn(new NotaFiscalResponse(1L, 10L, new BigDecimal("100.00")));
+
+        mockMvc.perform(post("/api/notas_fiscais/10").with(comoAdmin()))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
     @DisplayName("POST /api/notas_fiscais/{pedidoId}: 404 quando o pedido não existe")
     void emitir_pedidoNaoEncontrado_deveRetornar404() throws Exception {
         when(notaService.emitir(99L)).thenThrow(new NaoEncontrado("Pedido não encontrado"));
 
-        mockMvc.perform(post("/api/notas_fiscais/99")
-                        .with(jwt().jwt(jwt -> jwt.subject("a@a.com"))))
+        mockMvc.perform(post("/api/notas_fiscais/99").with(comoFunc()))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404))
                 .andExpect(jsonPath("$.mensagem").value("Pedido não encontrado"));
@@ -77,8 +91,7 @@ class NotaControllerTest {
     void emitir_estoqueInsuficiente_deveRetornar400() throws Exception {
         when(notaService.emitir(10L)).thenThrow(new EstoqueInsuficiente("Estoque insuficiente: Mouse"));
 
-        mockMvc.perform(post("/api/notas_fiscais/10")
-                        .with(jwt().jwt(jwt -> jwt.subject("a@a.com"))))
+        mockMvc.perform(post("/api/notas_fiscais/10").with(comoFunc()))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.mensagem").value("Estoque insuficiente: Mouse"));
@@ -87,9 +100,26 @@ class NotaControllerTest {
     @Test
     @DisplayName("POST /api/notas_fiscais/{pedidoId}: 400 quando o id não é numérico")
     void emitir_idInvalido_deveRetornar400() throws Exception {
-        mockMvc.perform(post("/api/notas_fiscais/abc")
-                        .with(jwt().jwt(jwt -> jwt.subject("a@a.com"))))
+        mockMvc.perform(post("/api/notas_fiscais/abc").with(comoFunc()))
                 .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(notaService);
+    }
+
+    @Test
+    @DisplayName("POST /api/notas_fiscais/{pedidoId}: USER recebe 403 e a nota não é emitida")
+    void emitir_user_deveRetornar403() throws Exception {
+        mockMvc.perform(post("/api/notas_fiscais/10").with(comoUser()))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(notaService);
+    }
+
+    @Test
+    @DisplayName("POST /api/notas_fiscais/{pedidoId}: 401 sem token")
+    void emitir_semToken_deveRetornar401() throws Exception {
+        mockMvc.perform(post("/api/notas_fiscais/10"))
+                .andExpect(status().isUnauthorized());
 
         verifyNoInteractions(notaService);
     }
@@ -105,8 +135,7 @@ class NotaControllerTest {
                 new NotaFiscalResponse(2L, 20L, new BigDecimal("200.00"))
         ), pageable, 2));
 
-        mockMvc.perform(get("/api/notas_fiscais")
-                        .with(jwt().jwt(jwt -> jwt.subject("a@a.com"))))
+        mockMvc.perform(get("/api/notas_fiscais").with(comoFunc()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content", hasSize(2)))
                 .andExpect(jsonPath("$.content[0].id").value(1))
@@ -125,8 +154,7 @@ class NotaControllerTest {
         when(notaService.listar(any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 10), 0));
 
-        mockMvc.perform(get("/api/notas_fiscais")
-                        .with(jwt().jwt(jwt -> jwt.subject("a@a.com"))))
+        mockMvc.perform(get("/api/notas_fiscais").with(comoFunc()))
                 .andExpect(status().isOk());
 
         ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
@@ -141,8 +169,7 @@ class NotaControllerTest {
         when(notaService.listar(any(Pageable.class)))
                 .thenReturn(new PageImpl<NotaFiscalResponse>(List.of(), PageRequest.of(2, 5), 0));
 
-        mockMvc.perform(get("/api/notas_fiscais").param("page", "2").param("size", "5")
-                        .with(jwt().jwt(jwt -> jwt.subject("a@a.com"))))
+        mockMvc.perform(get("/api/notas_fiscais").param("page", "2").param("size", "5").with(comoFunc()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.page.number").value(2))
                 .andExpect(jsonPath("$.page.size").value(5));
@@ -159,8 +186,7 @@ class NotaControllerTest {
         when(notaService.listar(any(Pageable.class)))
                 .thenReturn(new PageImpl<NotaFiscalResponse>(List.of(), PageRequest.of(0, 10), 0));
 
-        mockMvc.perform(get("/api/notas_fiscais")
-                        .with(jwt().jwt(jwt -> jwt.subject("a@a.com"))))
+        mockMvc.perform(get("/api/notas_fiscais").with(comoFunc()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content", hasSize(0)))
                 .andExpect(jsonPath("$.page.totalElements").value(0));
@@ -169,9 +195,26 @@ class NotaControllerTest {
     @Test
     @DisplayName("GET /api/notas_fiscais: 400 quando page não é numérico")
     void listar_pageInvalido_deveRetornar400() throws Exception {
-        mockMvc.perform(get("/api/notas_fiscais").param("page", "abc")
-                        .with(jwt().jwt(jwt -> jwt.subject("a@a.com"))))
+        mockMvc.perform(get("/api/notas_fiscais").param("page", "abc").with(comoFunc()))
                 .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(notaService);
+    }
+
+    @Test
+    @DisplayName("GET /api/notas_fiscais: USER recebe 403 e o service nem é chamado")
+    void listar_user_deveRetornar403() throws Exception {
+        mockMvc.perform(get("/api/notas_fiscais").with(comoUser()))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(notaService);
+    }
+
+    @Test
+    @DisplayName("GET /api/notas_fiscais: 401 sem token")
+    void listar_semToken_deveRetornar401() throws Exception {
+        mockMvc.perform(get("/api/notas_fiscais"))
+                .andExpect(status().isUnauthorized());
 
         verifyNoInteractions(notaService);
     }
@@ -183,8 +226,7 @@ class NotaControllerTest {
     void buscarPorId_deveRetornar200() throws Exception {
         when(notaService.buscarPorId(1L)).thenReturn(new NotaFiscalResponse(1L, 10L, new BigDecimal("100.00")));
 
-        mockMvc.perform(get("/api/notas_fiscais/1")
-                        .with(jwt().jwt(jwt -> jwt.subject("a@a.com"))))
+        mockMvc.perform(get("/api/notas_fiscais/1").with(comoFunc()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(1))
                 .andExpect(jsonPath("$.pedido_id").value(10))
@@ -196,10 +238,18 @@ class NotaControllerTest {
     void buscarPorId_naoEncontrada_deveRetornar404() throws Exception {
         when(notaService.buscarPorId(99L)).thenThrow(new NaoEncontrado("Nota fiscal não encontrada"));
 
-        mockMvc.perform(get("/api/notas_fiscais/99")
-                        .with(jwt().jwt(jwt -> jwt.subject("a@a.com"))))
+        mockMvc.perform(get("/api/notas_fiscais/99").with(comoFunc()))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404))
                 .andExpect(jsonPath("$.mensagem").value("Nota fiscal não encontrada"));
+    }
+
+    @Test
+    @DisplayName("GET /api/notas_fiscais/{id}: USER recebe 403")
+    void buscarPorId_user_deveRetornar403() throws Exception {
+        mockMvc.perform(get("/api/notas_fiscais/1").with(comoUser()))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(notaService);
     }
 }

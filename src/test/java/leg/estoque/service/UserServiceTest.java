@@ -5,6 +5,7 @@ import leg.estoque.dto.UserRequest;
 import leg.estoque.dto.UserResponse;
 import leg.estoque.exception.CampoDuplicado;
 import leg.estoque.exception.NaoEncontrado;
+import leg.estoque.model.Role;
 import leg.estoque.model.User;
 import leg.estoque.repository.UserRepository;
 import org.junit.jupiter.api.DisplayName;
@@ -19,6 +20,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.Optional;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -53,6 +55,7 @@ class UserServiceTest {
         assertEquals("a@a.com", captor.getValue().getEmail());
         assertEquals("andre", captor.getValue().getUsuario());
         assertEquals("hash123", captor.getValue().getPassword()); // nunca a senha em texto puro
+        assertEquals(Set.of(Role.USER), captor.getValue().getRoles()); // todo cadastro nasce com o menor privilégio
         verify(userRepository).findByEmail("a@a.com");
         verify(userRepository).existsByUsuario("andre");
     }
@@ -116,7 +119,7 @@ class UserServiceTest {
     @Test
     @DisplayName("trocarSenha: deve gravar a nova senha criptografada quando a senha antiga confere")
     void trocarSenha_credenciaisCorretas() {
-        TrocarSenhaUser dto = new TrocarSenhaUser("antiga", "nova");
+        TrocarSenhaUser dto = new TrocarSenhaUser( "antiga", "nova");
         User existente = mock(User.class);
         lenient().when(existente.getEmail()).thenReturn("a@a.com");
         when(existente.getPassword()).thenReturn("hashAntigo");
@@ -152,10 +155,10 @@ class UserServiceTest {
     @Test
     @DisplayName("trocarSenha: deve lançar NaoEncontrado quando o email não existe")
     void trocarSenha_emailInexistente_lancaNaoEncontrado() {
-        TrocarSenhaUser dto = new TrocarSenhaUser("antiga", "nova");
+        TrocarSenhaUser dto = new TrocarSenhaUser( "antiga", "nova");
         when(userRepository.findByEmail("x@x.com")).thenReturn(null);
 
-        NaoEncontrado ex = assertThrows(NaoEncontrado.class, () -> userService.trocarSenha("x@x.com" , dto));
+        NaoEncontrado ex = assertThrows(NaoEncontrado.class, () -> userService.trocarSenha("x@x.com",dto));
 
         assertEquals("Usuário com esse email não encontrado!", ex.getMessage());
         verify(userRepository, never()).TrocarSenha(anyString(), anyString());

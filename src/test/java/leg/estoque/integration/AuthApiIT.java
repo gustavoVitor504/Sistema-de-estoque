@@ -49,14 +49,6 @@ class AuthApiIT extends AbstractIntegrationTest {
 
     // ---------- helpers ----------
 
-    private User criarUsuario(String email, String usuario, String senha) {
-        User user = new User();
-        user.setEmail(email);
-        user.setUsuario(usuario);
-        user.setPassword(passwordEncoder.encode(senha));
-        return userRepository.save(user);
-    }
-
     private ResultActions login(String email, String senha) throws Exception {
         return login(email, senha, "127.0.0.1");
     }
@@ -82,13 +74,10 @@ class AuthApiIT extends AbstractIntegrationTest {
     }
 
     private String extrairToken(String json) {
-        Matcher matcher = Pattern.compile("\"accessToken\"\\s*:\\s*\"([^\"]+)\"")
-                .matcher(json);
-
+        Matcher matcher = Pattern.compile("\"accessToken\"\\s*:\\s*\"([^\"]+)\"").matcher(json);
         if (!matcher.find()) {
             throw new IllegalStateException("accessToken não encontrado em: " + json);
         }
-
         return matcher.group(1);
     }
 
@@ -107,9 +96,6 @@ class AuthApiIT extends AbstractIntegrationTest {
                 .andReturn().getResponse().getContentAsString();
 
         Jwt jwt = jwtDecoder.decode(extrairToken(resposta)); // valida assinatura, emissor e expiração
-
-        assertNotNull(jwt.getIssuedAt());
-        assertNotNull(jwt.getExpiresAt());
 
         assertEquals("a@a.com", jwt.getSubject());
         assertEquals(issuer, jwt.getClaimAsString("iss"));
@@ -187,11 +173,7 @@ class AuthApiIT extends AbstractIntegrationTest {
                 .andExpect(header().exists("Retry-After"))
                 .andReturn();
 
-        String valor = resultado.getResponse().getHeader("Retry-After");
-
-        assertNotNull(valor);
-
-        long retryAfter = Long.parseLong(valor);
+        long retryAfter = Long.parseLong(resultado.getResponse().getHeader("Retry-After"));
         assertTrue(retryAfter >= 1 && retryAfter <= janelaMinutos * 60,
                 "Retry-After fora do esperado: " + retryAfter);
     }

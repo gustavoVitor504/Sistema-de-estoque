@@ -6,6 +6,7 @@ import leg.estoque.dto.PedidoRequest;
 import leg.estoque.dto.PedidoResponse;
 import leg.estoque.exception.EstoqueInsuficiente;
 import leg.estoque.exception.NaoEncontrado;
+import leg.estoque.security.JwtUserConverter;
 import leg.estoque.service.PedidoService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -27,10 +28,10 @@ import tools.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
 import java.util.List;
 
+import static leg.estoque.testsupport.Autenticacao.*;
 import static org.hamcrest.Matchers.hasSize;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.*;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -50,6 +51,9 @@ class PedidoControllerTest {
     @MockitoBean
     private JwtDecoder jwtDecoder;
 
+    @MockitoBean
+    private JwtUserConverter jwtUserConverter;
+
     // ---------- GET /api/pedidos ----------
 
     @Test
@@ -62,7 +66,7 @@ class PedidoControllerTest {
         ), pageable, 2));
 
         mockMvc.perform(get("/api/pedidos")
-                        .with(jwt().jwt(jwt -> jwt.subject("a@a.com"))))
+                        .with(comoAdmin()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content", hasSize(2)))
                 .andExpect(jsonPath("$.content[0].id").value(1))
@@ -82,7 +86,7 @@ class PedidoControllerTest {
                 .thenReturn(new PageImpl<PedidoResponse>(List.of(), PageRequest.of(0, 10), 0));
 
         mockMvc.perform(get("/api/pedidos")
-                        .with(jwt().jwt(jwt -> jwt.subject("a@a.com"))))
+                        .with(comoAdmin()))
                 .andExpect(status().isOk());
 
         ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
@@ -98,7 +102,7 @@ class PedidoControllerTest {
                 .thenReturn(new PageImpl<PedidoResponse>(List.of(), PageRequest.of(3, 20), 0));
 
         mockMvc.perform(get("/api/pedidos").param("page", "3").param("size", "20")
-                        .with(jwt().jwt(jwt -> jwt.subject("a@a.com"))))
+                        .with(comoAdmin()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.page.number").value(3))
                 .andExpect(jsonPath("$.page.size").value(20));
@@ -116,7 +120,7 @@ class PedidoControllerTest {
                 .thenReturn(new PageImpl<PedidoResponse>(List.of(), PageRequest.of(0, 10), 0));
 
         mockMvc.perform(get("/api/pedidos")
-                        .with(jwt().jwt(jwt -> jwt.subject("a@a.com"))))
+                        .with(comoAdmin()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content", hasSize(0)))
                 .andExpect(jsonPath("$.page.totalElements").value(0));
@@ -126,8 +130,40 @@ class PedidoControllerTest {
     @DisplayName("GET /api/pedidos: 400 quando size não é numérico")
     void listar_sizeInvalido_deveRetornar400() throws Exception {
         mockMvc.perform(get("/api/pedidos").param("size", "muitos")
-                        .with(jwt().jwt(jwt -> jwt.subject("a@a.com"))))
+                        .with(comoAdmin()))
                 .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(pedidoService);
+    }
+
+    @Test
+    @DisplayName("GET /api/pedidos: FUNC pode listar pedidos")
+    void listar_func_deveRetornar200() throws Exception {
+        when(pedidoService.listar(any(Pageable.class)))
+                .thenReturn(new PageImpl<>(
+                        List.of(),
+                        PageRequest.of(0, 10),
+                        0
+                ));
+
+        mockMvc.perform(get("/api/pedidos").with(comoFunc()))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("GET /api/pedidos: USER recebe 403")
+    void listar_user_deveRetornar403() throws Exception {
+        mockMvc.perform(get("/api/pedidos").with(comoUser()))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(pedidoService);
+    }
+
+    @Test
+    @DisplayName("GET /api/pedidos: 401 sem token")
+    void listar_semToken_deveRetornar401() throws Exception {
+        mockMvc.perform(get("/api/pedidos"))
+                .andExpect(status().isUnauthorized());
 
         verifyNoInteractions(pedidoService);
     }
@@ -140,7 +176,7 @@ class PedidoControllerTest {
         when(pedidoService.buscarPorId(1L)).thenReturn(new PedidoResponse(1L, new BigDecimal("50.00")));
 
         mockMvc.perform(get("/api/pedidos/1")
-                        .with(jwt().jwt(jwt -> jwt.subject("a@a.com"))))
+                        .with(comoAdmin()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(1))
                 .andExpect(jsonPath("$.valor").value(50.00));
@@ -152,7 +188,7 @@ class PedidoControllerTest {
         when(pedidoService.buscarPorId(99L)).thenThrow(new NaoEncontrado("Pedido não encontrado!"));
 
         mockMvc.perform(get("/api/pedidos/99")
-                        .with(jwt().jwt(jwt -> jwt.subject("a@a.com"))))
+                        .with(comoAdmin()))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404))
                 .andExpect(jsonPath("$.mensagem").value("Pedido não encontrado!"));
@@ -162,8 +198,17 @@ class PedidoControllerTest {
     @DisplayName("GET /api/pedidos/{id}: 400 quando o id não é numérico")
     void buscarPorId_idInvalido_deveRetornar400() throws Exception {
         mockMvc.perform(get("/api/pedidos/abc")
-                        .with(jwt().jwt(jwt -> jwt.subject("a@a.com"))))
+                        .with(comoAdmin()))
                 .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(pedidoService);
+    }
+
+    @Test
+    @DisplayName("GET /api/pedidos/{id}: USER recebe 403")
+    void buscarPorId_user_deveRetornar403() throws Exception {
+        mockMvc.perform(get("/api/pedidos/1").with(comoUser()))
+                .andExpect(status().isForbidden());
 
         verifyNoInteractions(pedidoService);
     }
@@ -178,7 +223,7 @@ class PedidoControllerTest {
                 .thenReturn(ResponseEntity.status(HttpStatus.CREATED).body(new PedidoResponse(1L, new BigDecimal("40.00"))));
 
         mockMvc.perform(post("/api/pedidos")
-                        .with(jwt().jwt(jwt -> jwt.subject("a@a.com")))
+                        .with(comoAdmin())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isCreated())
@@ -201,7 +246,7 @@ class PedidoControllerTest {
         when(pedidoService.criar(any(PedidoRequest.class))).thenThrow(new NaoEncontrado("Produto não encontrado"));
 
         mockMvc.perform(post("/api/pedidos")
-                        .with(jwt().jwt(jwt -> jwt.subject("a@a.com")))
+                        .with(comoAdmin())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isNotFound())
@@ -217,7 +262,7 @@ class PedidoControllerTest {
                 .thenThrow(new EstoqueInsuficiente("Estoque insuficiente: Teclado"));
 
         mockMvc.perform(post("/api/pedidos")
-                        .with(jwt().jwt(jwt -> jwt.subject("a@a.com")))
+                        .with(comoAdmin())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isBadRequest())
@@ -229,7 +274,7 @@ class PedidoControllerTest {
     @DisplayName("POST /api/pedidos: 400 quando o JSON é inválido")
     void criar_jsonInvalido_deveRetornar400() throws Exception {
         mockMvc.perform(post("/api/pedidos")
-                        .with(jwt().jwt(jwt -> jwt.subject("a@a.com")))
+                        .with(comoAdmin())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{ json quebrado"))
                 .andExpect(status().isBadRequest());
@@ -241,10 +286,59 @@ class PedidoControllerTest {
     @DisplayName("POST /api/pedidos: 415 quando o Content-Type não é JSON")
     void criar_contentTypeInvalido_deveRetornar415() throws Exception {
         mockMvc.perform(post("/api/pedidos")
-                        .with(jwt().jwt(jwt -> jwt.subject("a@a.com")))
+                        .with(comoAdmin())
                         .contentType(MediaType.TEXT_PLAIN)
                         .content("qualquer coisa"))
                 .andExpect(status().isUnsupportedMediaType());
+
+        verifyNoInteractions(pedidoService);
+    }
+
+    @Test
+    @DisplayName("POST /api/pedidos: FUNC pode registrar pedido")
+    void criar_func_deveRetornar201() throws Exception {
+        PedidoRequest request = new PedidoRequest(
+                List.of(new ItemRequest(1L, 2))
+        );
+
+        when(pedidoService.criar(any(PedidoRequest.class)))
+                .thenReturn(ResponseEntity.status(HttpStatus.CREATED)
+                        .body(new PedidoResponse(1L, new BigDecimal("40.00"))));
+
+        mockMvc.perform(post("/api/pedidos")
+                        .with(comoFunc())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isCreated());
+
+        verify(pedidoService).criar(any(PedidoRequest.class));
+    }
+
+    @Test
+    @DisplayName("POST /api/pedidos: USER recebe 403")
+    void criar_user_deveRetornar403() throws Exception {
+        PedidoRequest request = new PedidoRequest(
+                List.of(new ItemRequest(1L, 2))
+        );
+
+        mockMvc.perform(post("/api/pedidos")
+                        .with(comoUser())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(pedidoService);
+    }
+
+    @Test
+    @DisplayName("POST /api/pedidos: 401 sem token")
+    void criar_semToken_deveRetornar401() throws Exception {
+        mockMvc.perform(post("/api/pedidos")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                            {"itens":[{"produtoId":1,"quantidade":2}]}
+                            """))
+                .andExpect(status().isUnauthorized());
 
         verifyNoInteractions(pedidoService);
     }
@@ -258,7 +352,7 @@ class PedidoControllerTest {
                 .thenReturn(ResponseEntity.status(HttpStatus.OK).body("Pedido deletado com sucesso"));
 
         mockMvc.perform(delete("/api/pedidos/1")
-                        .with(jwt().jwt(jwt -> jwt.subject("a@a.com"))))
+                        .with(comoAdmin()))
                 .andExpect(status().isOk())
                 .andExpect(content().string("Pedido deletado com sucesso"));
 
@@ -272,8 +366,30 @@ class PedidoControllerTest {
                 .thenReturn(ResponseEntity.status(HttpStatus.NOT_FOUND).body("Pedido não encontrado!"));
 
         mockMvc.perform(delete("/api/pedidos/99")
-                        .with(jwt().jwt(jwt -> jwt.subject("a@a.com"))))
+                        .with(comoAdmin()))
                 .andExpect(status().isNotFound())
                 .andExpect(content().string("Pedido não encontrado!"));
+    }
+
+    @Test
+    @DisplayName("DELETE /api/pedidos/{id}: FUNC pode excluir pedido")
+    void deletar_func_deveRetornar200() throws Exception {
+        when(pedidoService.deletar(1L))
+                .thenReturn(ResponseEntity.ok("Pedido deletado com sucesso"));
+
+        mockMvc.perform(delete("/api/pedidos/1").with(comoFunc()))
+                .andExpect(status().isOk())
+                .andExpect(content().string("Pedido deletado com sucesso"));
+
+        verify(pedidoService).deletar(1L);
+    }
+
+    @Test
+    @DisplayName("DELETE /api/pedidos/{id}: USER recebe 403")
+    void deletar_user_deveRetornar403() throws Exception {
+        mockMvc.perform(delete("/api/pedidos/1").with(comoUser()))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(pedidoService);
     }
 }

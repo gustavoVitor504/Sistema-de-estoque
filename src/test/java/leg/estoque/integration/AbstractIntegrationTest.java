@@ -1,6 +1,7 @@
 package leg.estoque.integration;
 
 import leg.estoque.model.Produto;
+import leg.estoque.model.Role;
 import leg.estoque.model.User;
 import leg.estoque.repository.NotaRepository;
 import leg.estoque.repository.PedidoRepository;
@@ -16,6 +17,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -23,6 +25,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import javax.sql.DataSource;
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -59,6 +62,9 @@ abstract class AbstractIntegrationTest {
     protected TokenService tokenService;
 
     @Autowired
+    protected PasswordEncoder passwordEncoder;
+
+    @Autowired
     protected MutableClock relogio;
 
     protected JdbcTemplate jdbc;
@@ -90,28 +96,51 @@ abstract class AbstractIntegrationTest {
         }
     }
 
-    // ---------- autenticação ----------
+    // ---------- usuários e autenticação ----------
 
     /**
-     * Gera um token válido para o email informado sem criar o usuário no banco.
-     * Serve para os endpoints que só exigem estar autenticado.
+     * Cadastra direto no banco, com a senha criptografada como a aplicação faria.
+     * Sem roles informadas, o usuário fica só com USER (como no cadastro real).
      */
-    protected String tokenPara(String email) {
+    protected User criarUsuario(String email, String usuario, String senha, Role... roles) {
         User user = new User();
-        user.setId(0L);
         user.setEmail(email);
-        user.setUsuario("tester");
+        user.setUsuario(usuario);
+        user.setPassword(passwordEncoder.encode(senha));
+        if (roles.length == 0) {
+            user.getRoles().add(Role.USER);
+        } else {
+            user.getRoles().addAll(Arrays.asList(roles));
+        }
+        return userRepository.save(user);
+    }
+
+    /** Token válido para o usuário (precisa ter id; não precisa estar salvo no banco). */
+    protected String tokenDe(User user) {
         return tokenService.emitir(user);
     }
 
-    /** Executa a requisição autenticada como um usuário qualquer. */
-    protected ResultActions autenticado(MockHttpServletRequestBuilder requisicao) throws Exception {
-        return autenticadoComo("tester@teste.com", requisicao);
+    /** Usuário de apoio de cada role ("admin@teste.com", "func@teste.com"...), criado na primeira vez. */
+    protected User usuarioDeApoio(Role role) {
+        String nome = role.name().toLowerCase();
+        String email = nome + "@teste.com";
+        User existente = userRepository.findByEmail(email);
+        return existente != null ? existente : criarUsuario(email, nome, "senha-de-teste", role);
     }
 
-    /** Executa a requisição com o token do email informado (o "sub" do JWT). */
-    protected ResultActions autenticadoComo(String email, MockHttpServletRequestBuilder requisicao) throws Exception {
-        return mockMvc.perform(requisicao.header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenPara(email)));
+    /** Executa a requisição autenticada como ADMIN (pode tudo): serve aos testes que não tratam de permissão. */
+    protected ResultActions autenticado(MockHttpServletRequestBuilder requisicao) throws Exception {
+        return autenticadoComo(Role.ADMIN, requisicao);
+    }
+
+    /** Executa a requisição com o token de um usuário de apoio que tem a role informada. */
+    protected ResultActions autenticadoComo(Role role, MockHttpServletRequestBuilder requisicao) throws Exception {
+        return autenticadoComo(usuarioDeApoio(role), requisicao);
+    }
+
+    /** Executa a requisição com o token do usuário informado. */
+    protected ResultActions autenticadoComo(User user, MockHttpServletRequestBuilder requisicao) throws Exception {
+        return mockMvc.perform(requisicao.header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenDe(user)));
     }
 
     // ---------- helpers de dados ----------

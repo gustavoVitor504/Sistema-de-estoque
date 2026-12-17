@@ -1,6 +1,7 @@
 package leg.estoque.integration;
 
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,6 +35,13 @@ class JwtSecurityIT extends AbstractIntegrationTest {
 
     @Value("${jwt.issuer}")
     private String issuer;
+
+    @BeforeEach
+    void criarUsuarioDoToken() {
+        // Os tokens destes testes têm sub = tester@teste.com. Como as roles vêm do banco,
+        // o usuário precisa existir, senão o token válido seria recusado com 401.
+        criarUsuario("tester@teste.com", "tester", "123");
+    }
 
     private String gerarToken(JwtEncoder encoder, String emissor, Instant emitidoEm, Instant expiraEm) {
         JwtClaimsSet claims = JwtClaimsSet.builder()

@@ -5,6 +5,7 @@ import leg.estoque.dto.UserRequest;
 import leg.estoque.dto.UserResponse;
 import leg.estoque.exception.CampoDuplicado;
 import leg.estoque.exception.NaoEncontrado;
+import leg.estoque.model.Role;
 import leg.estoque.model.User;
 import leg.estoque.repository.UserRepository;
 import org.springframework.http.HttpStatus;
@@ -35,6 +36,7 @@ public class UserService {
             throw new CampoDuplicado("Usuário existente!");
         }
         usuario.setPassword(passwordEncoder.encode(usuario.getPassword()));
+        usuario.getRoles().add(Role.USER);
         userRepository.save(usuario);
         return ResponseEntity.status(HttpStatus.CREATED).body("Usuário criado com sucesso");
     }

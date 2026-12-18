@@ -1,0 +1,27 @@
+spring:
+  datasource:
+    # A Render entrega "postgresql://usuario:senha@host:porta/banco", formato que o JDBC não aceita.
+    # Por isso a conexão chega em partes (DB_HOST, DB_PORT...) e a URL JDBC é montada aqui.
+    url: jdbc:postgresql://${DB_HOST}:${DB_PORT:5432}/${DB_NAME}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 5   # pool pequeno: cabe na memória do plano gratuito e nos limites do banco
+  jpa:
+    show-sql: false
+
+jwt:
+  secret: ${JWT_SECRET}      # sem valor padrão: sem a variável, a aplicação nem sobe
+
+server:
+  # Atrás do proxy da Render, getRemoteAddr() seria o IP do proxy, e o limite de tentativas de
+  # login passaria a tratar todos os usuários como um só. Veja a observação sobre isso na resposta.
+  forward-headers-strategy: native
+  error:
+    include-message: never
+    include-stacktrace: never
+
+logging:
+  level:
+    root: INFO
+    leg.estoque: INFO

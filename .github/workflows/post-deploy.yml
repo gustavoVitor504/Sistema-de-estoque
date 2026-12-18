@@ -1,0 +1,119 @@
+
+name: Post-Deploy - Smoke Tests
+
+on:
+  workflow_run:
+    workflows:
+      - CI - Java Maven
+    types:
+      - completed
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  smoke-tests:
+    name: Validar API em produção
+    if: github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+
+    env:
+      RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+      RENDER_SERVICE_ID: ${{ secrets.RENDER_SERVICE_ID }}
+      PROD_BASE_URL: ${{ secrets.PROD_BASE_URL }}
+      TARGET_SHA: ${{ github.event.workflow_run.head_sha }}
+
+    steps:
+      - name: Validar configuração
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          test -n "$RENDER_API_KEY"
+          test -n "$RENDER_SERVICE_ID"
+          test -n "$PROD_BASE_URL"
+
+          echo "Commit validado pelo CI: $TARGET_SHA"
+
+      - name: Aguardar deploy correspondente no Render
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          for attempt in $(seq 1 30); do
+            response=$(curl -fsS \
+              -H "Authorization: Bearer $RENDER_API_KEY" \
+              -H "Accept: application/json" \
+              "https://api.render.com/v1/services/$RENDER_SERVICE_ID/deploys?limit=20")
+
+            status=$(echo "$response" | jq -r \
+              --arg sha "$TARGET_SHA" \
+              '[.[] | (.deploy // .) |
+                select(.commit.id == $sha)] |
+                if length > 0 then .[0].status else "not_found" end')
+
+            echo "Tentativa $attempt/30 - Deploy: $status"
+
+            case "$status" in
+              live)
+                echo "Deploy do commit encontrado e concluído!"
+                exit 0
+                ;;
+              build_failed|update_failed|pre_deploy_failed|canceled)
+                echo "Deploy falhou: $status"
+                exit 1
+                ;;
+            esac
+
+            sleep 20
+          done
+
+          echo "Timeout aguardando deploy no Render."
+          exit 1
+
+      - name: Testar Health Check
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          for attempt in $(seq 1 12); do
+            if curl -fsS \
+              "$PROD_BASE_URL/actuator/health" \
+              -o health.json &&
+              jq -e '.status == "UP"' health.json; then
+              echo "Health Check aprovado!"
+              exit 0
+            fi
+
+            echo "API ainda não está pronta. Tentativa $attempt/12"
+            sleep 10
+          done
+
+          echo "Health Check falhou."
+          exit 1
+
+      - name: Testar Readiness
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          for attempt in $(seq 1 12); do
+            if curl -fsS \
+              "$PROD_BASE_URL/actuator/health/readiness" \
+              -o readiness.json &&
+              jq -e '.status == "UP"' readiness.json; then
+              echo "Readiness aprovado!"
+              exit 0
+            fi
+
+            echo "Readiness ainda não está UP. Tentativa $attempt/12"
+            sleep 10
+          done
+
+          echo "Readiness falhou."
+          exit 1
+
+      - name: Resultado dos testes
+        run: echo "Todos os smoke tests de produção passaram!"

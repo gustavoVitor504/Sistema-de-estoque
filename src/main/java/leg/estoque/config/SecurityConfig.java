@@ -42,6 +42,7 @@ public class SecurityConfig {
                                 "/api/pedidos/**").hasAnyRole("FUNC", "ADMIN")
                         .requestMatchers(
                                 "/api/notas_fiscais/**").hasAnyRole("FUNC", "ADMIN")
+                        .requestMatchers("/actuator/health/**").permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth -> oauth
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtUserConverter)));

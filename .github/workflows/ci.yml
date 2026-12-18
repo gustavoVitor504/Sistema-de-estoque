@@ -1,0 +1,61 @@
+
+name: CI - Java Maven
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build e Testes
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: estoque
+          POSTGRES_USER: estoque
+          POSTGRES_PASSWORD: estoque123
+        ports:
+          - 5434:5432
+        options: >-
+          --health-cmd "pg_isready -U estoque -d estoque"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DB_URL: jdbc:postgresql://localhost:5434/estoque
+      DB_POSTGRE_USER: estoque
+      DB_POSTGRE_PASSWORD: estoque123
+
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+
+      - name: Configurar Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Dar permissão ao Maven Wrapper
+        run: chmod +x mvnw
+
+      - name: Executar testes e validações
+        run: ./mvnw -B -ntp verify
+
+      - name: Salvar relatórios dos testes
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: relatorios-testes
+          path: |
+            target/surefire-reports/
+            target/failsafe-reports/
+          if-no-files-found: ignore

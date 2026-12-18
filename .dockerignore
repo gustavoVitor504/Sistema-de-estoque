@@ -1,0 +1,11 @@
+# Nada disso precisa entrar na imagem (e o .env jamais deve: tem segredos)
+target/
+.git/
+.gitignore
+.idea/
+.vscode/
+*.iml
+.env
+.env.*
+docker-compose.yml
+HELP.md

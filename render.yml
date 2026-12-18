@@ -1,0 +1,43 @@
+# Blueprint da Render: coloque este arquivo na raiz do repositório (ao lado do Dockerfile).
+# Em Render > New > Blueprint, aponte para o repositório e a Render cria o banco e a API.
+
+databases:
+  - name: estoque-db
+    databaseName: estoque
+    user: estoque
+    plan: free          # o banco gratuito expira em 30 dias: para uso real, troque por um plano pago
+    ipAllowList: []     # só serviços da Render, na mesma região, conseguem conectar
+
+services:
+  - type: web
+    name: estoque-api
+    runtime: docker     # usa o Dockerfile da raiz
+    plan: free          # dorme após ~15 min sem uso; para uso real, troque por um plano pago
+    healthCheckPath: /actuator/health/liveness
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      # A Render gera um valor aleatório forte na primeira criação e o mantém nos próximos deploys
+      - key: JWT_SECRET
+        generateValue: true
+      # A conexão vem em partes: o application-prod.yml monta a URL JDBC com elas
+      - key: DB_HOST
+        fromDatabase:
+          name: estoque-db
+          property: host
+      - key: DB_PORT
+        fromDatabase:
+          name: estoque-db
+          property: port
+      - key: DB_NAME
+        fromDatabase:
+          name: estoque-db
+          property: database
+      - key: DB_USER
+        fromDatabase:
+          name: estoque-db
+          property: user
+      - key: DB_PASSWORD
+        fromDatabase:
+          name: estoque-db
+          property: password

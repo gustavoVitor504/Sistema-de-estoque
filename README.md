@@ -374,7 +374,7 @@ O desenvolvimento é dividido em fases, cada uma acompanhada por um milestone no
 - [x] **Fase 1: MVP em memória.** Sistema funcional com as entidades e regras de negócio, usando banco em memória (H2), sem banco definitivo.
 - [x] **Fase 2: PostgreSQL.** Migração para um banco PostgreSQL, com migrations do Flyway e testes de integração com Testcontainers.
 - [x] **Fase 3: Segurança.** Autenticação e autorização com Spring Security e JWT, com os perfis `USER`, `FUNC` e `ADMIN` e limite de tentativas de login.
-- [ ] **Fase 4: Deploy.** Empacotamento com Docker e publicação da aplicação na Render. *(em andamento)*
+- [x] **Fase 4: Deploy.** Empacotamento com Docker e publicação da aplicação na Render. *(em andamento)*
 
 **Próximos passos**
 

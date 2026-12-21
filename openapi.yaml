@@ -1,0 +1,499 @@
+openapi: 3.1.0
+info:
+  title: API de Estoque
+  description: |-
+    Gestão de produtos, pedidos e notas fiscais.
+
+    **Como testar:** faça login em `POST /api/auth/login`, copie o `accessToken`, clique em **Authorize** e cole só o token (sem a palavra "Bearer").
+
+    **Papéis:** USER (consulta e cria pedidos), FUNC (gerencia produtos e emite notas) e ADMIN (dono, acesso total).
+  version: "1.0"
+servers:
+- url: http://localhost:8080
+  description: Generated server url
+security:
+- bearerAuth: []
+paths:
+  /api/users:
+    put:
+      tags:
+      - user-controller
+      operationId: TrocarSenha
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TrocarSenhaUser"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: string
+    post:
+      tags:
+      - user-controller
+      operationId: Criar
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: string
+    delete:
+      tags:
+      - user-controller
+      operationId: DeletarUser
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeletarUser"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: string
+  /auth/login:
+    post:
+      tags:
+      - auth-controller
+      operationId: login
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/TokenResponse"
+  /api/produtos:
+    get:
+      tags:
+      - produto-controller
+      operationId: listar
+      parameters:
+      - name: nome
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: precoMin
+        in: query
+        required: false
+        schema:
+          type: number
+      - name: precoMax
+        in: query
+        required: false
+        schema:
+          type: number
+      - name: emEstoque
+        in: query
+        required: false
+        schema:
+          type: boolean
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 10
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PagedModelProduto"
+    post:
+      tags:
+      - produto-controller
+      operationId: salvar
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Produto"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: string
+  /api/pedidos:
+    get:
+      tags:
+      - pedido-controller
+      operationId: listar_1
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 10
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PagedModelPedidoResponse"
+    post:
+      tags:
+      - pedido-controller
+      operationId: criar
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PedidoRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PedidoResponse"
+  /api/notas_fiscais/{pedidoId}:
+    post:
+      tags:
+      - nota-controller
+      operationId: emitir
+      parameters:
+      - name: pedidoId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/NotaFiscalResponse"
+  /api/users/{id}:
+    get:
+      tags:
+      - user-controller
+      operationId: BuscarPorId
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+  /api/produtos/{id}:
+    get:
+      tags:
+      - produto-controller
+      operationId: listarPorId
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Produto"
+    delete:
+      tags:
+      - produto-controller
+      operationId: excluirPorId
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: string
+  /api/pedidos/{id}:
+    get:
+      tags:
+      - pedido-controller
+      operationId: buscarPorId
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PedidoResponse"
+    delete:
+      tags:
+      - pedido-controller
+      operationId: deletar
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: string
+  /api/notas_fiscais:
+    get:
+      tags:
+      - nota-controller
+      operationId: listar_2
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 10
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PagedModelNotaFiscalResponse"
+  /api/notas_fiscais/{id}:
+    get:
+      tags:
+      - nota-controller
+      operationId: buscarPorId_1
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/NotaFiscalResponse"
+components:
+  schemas:
+    TrocarSenhaUser:
+      type: object
+      properties:
+        senhaAntiga:
+          type: string
+        senhaNova:
+          type: string
+    LoginRequest:
+      type: object
+      properties:
+        email:
+          type: string
+        password:
+          type: string
+    TokenResponse:
+      type: object
+      properties:
+        accessToken:
+          type: string
+        tokenType:
+          type: string
+        expiresIn:
+          type: integer
+          format: int64
+    UserRequest:
+      type: object
+      properties:
+        email:
+          type: string
+        usuario:
+          type: string
+        password:
+          type: string
+    Produto:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        codigoProduto:
+          type: string
+        nome:
+          type: string
+        preco:
+          type: number
+        estoque:
+          type: integer
+          format: int32
+    ItemRequest:
+      type: object
+      properties:
+        produtoId:
+          type: integer
+          format: int64
+        quantidade:
+          type: integer
+          format: int32
+    PedidoRequest:
+      type: object
+      properties:
+        itens:
+          type: array
+          items:
+            $ref: "#/components/schemas/ItemRequest"
+    PedidoResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        valor:
+          type: number
+    NotaFiscalResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        pedido_id:
+          type: integer
+          format: int64
+        valor:
+          type: number
+    UserResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        email:
+          type: string
+        usuario:
+          type: string
+    PageMetadata:
+      type: object
+      properties:
+        size:
+          type: integer
+          format: int64
+        number:
+          type: integer
+          format: int64
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int64
+    PagedModelProduto:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: "#/components/schemas/Produto"
+        page:
+          $ref: "#/components/schemas/PageMetadata"
+    PagedModelPedidoResponse:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: "#/components/schemas/PedidoResponse"
+        page:
+          $ref: "#/components/schemas/PageMetadata"
+    PagedModelNotaFiscalResponse:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: "#/components/schemas/NotaFiscalResponse"
+        page:
+          $ref: "#/components/schemas/PageMetadata"
+    DeletarUser:
+      type: object
+      properties:
+        password:
+          type: string
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

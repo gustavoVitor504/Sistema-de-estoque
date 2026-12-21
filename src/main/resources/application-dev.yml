@@ -15,3 +15,9 @@ jwt:
 logging:
   level:
     leg.estoque: DEBUG
+
+springdoc:
+  swagger-ui:
+    persist-authorization: true   # mantém o token ao recarregar a página (só em dev)
+    operations-sorter: method
+    tags-sorter: alpha

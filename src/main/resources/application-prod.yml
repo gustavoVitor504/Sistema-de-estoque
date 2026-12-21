@@ -25,3 +25,9 @@ logging:
   level:
     root: INFO
     leg.estoque: INFO
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false

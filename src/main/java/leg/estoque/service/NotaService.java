@@ -1,6 +1,7 @@
 package leg.estoque.service;
 
 import leg.estoque.dto.NotaFiscalResponse;
+import leg.estoque.exception.CampoDuplicado;
 import leg.estoque.exception.EstoqueInsuficiente;
 import leg.estoque.exception.NaoEncontrado;
 import leg.estoque.model.ItemNota;
@@ -31,7 +32,7 @@ public class NotaService {
                 .orElseThrow(()->  new NaoEncontrado("Pedido não encontrado"));
 
         if(notaRepository.existsByPedidoId(pedidoId)){
-            throw new EstoqueInsuficiente("Pedido já possui nota fiscal");
+            throw new CampoDuplicado("Pedido já possui nota fiscal");
         }
 
         for(ItemNota item : pedido.getItens()){
@@ -48,17 +49,17 @@ public class NotaService {
         nota.setValor(pedido.getValor());
         notaRepository.save(nota);
 
-        return new NotaFiscalResponse(nota.getId() , nota.getPedido().getId() , nota.getValor());
+        return new NotaFiscalResponse(nota.getId() , nota.getPedido().getId() , nota.getValor(), nota.getData());
     }
 
     public Page<NotaFiscalResponse> listar(Pageable pageable) {
         return notaRepository.findAll(pageable)
-                .map(n -> new NotaFiscalResponse(n.getId(), n.getPedido().getId() , n.getValor()));
+                .map(n -> new NotaFiscalResponse(n.getId(), n.getPedido().getId() , n.getValor(), n.getData()));
     }
 
     public NotaFiscalResponse buscarPorId(Long id){
 
         NotaFiscal nota = notaRepository.findById(id).orElseThrow( ()-> new NaoEncontrado("Nota fiscal não encontrada"));
-        return new NotaFiscalResponse(nota.getId(),nota.getPedido().getId(), nota.getValor());
+        return new NotaFiscalResponse(nota.getId(),nota.getPedido().getId(), nota.getValor() , nota.getData());
     }
 }

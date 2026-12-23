@@ -40,6 +40,8 @@ public class SecurityConfig {
                                 "/api/pedidos/**").hasAnyRole("FUNC", "ADMIN")
                         .requestMatchers(HttpMethod.GET,
                                 "/api/pedidos/**").hasAnyRole("FUNC", "ADMIN")
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/financeiro/**").hasAnyRole("FUNC", "ADMIN")
                         .requestMatchers(
                                 "/api/notas_fiscais/**").hasAnyRole("FUNC", "ADMIN")
                         .requestMatchers("/actuator/health/**").permitAll()

@@ -14,7 +14,7 @@ public class NotaFiscal {
     private Long id;
     @Positive
     private BigDecimal valor;
-    private LocalDateTime data;
+    private LocalDateTime data = LocalDateTime.now();
     @OneToOne(optional = false)
     @JoinColumn(name = "pedido_id" , unique = true)
     private Pedido pedido;

@@ -1,6 +1,7 @@
 package leg.estoque.service;
 
 import leg.estoque.dto.NotaFiscalResponse;
+import leg.estoque.exception.CampoDuplicado;
 import leg.estoque.exception.EstoqueInsuficiente;
 import leg.estoque.exception.NaoEncontrado;
 import leg.estoque.model.ItemNota;
@@ -91,7 +92,7 @@ class NotaServiceTest {
         when(pedidoRepository.findById(1L)).thenReturn(Optional.of(pedido));
         when(notaRepository.existsByPedidoId(1L)).thenReturn(true);
 
-        EstoqueInsuficiente ex = assertThrows(EstoqueInsuficiente.class, () -> notaService.emitir(1L));
+        CampoDuplicado ex = assertThrows(CampoDuplicado.class, () -> notaService.emitir(1L));
 
         assertEquals("Pedido já possui nota fiscal", ex.getMessage());
         verify(notaRepository, never()).save(any(NotaFiscal.class));

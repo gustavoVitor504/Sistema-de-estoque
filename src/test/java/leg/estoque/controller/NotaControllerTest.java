@@ -20,13 +20,13 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 
 import static leg.estoque.testsupport.Autenticacao.*;
 import static org.hamcrest.Matchers.hasSize;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.*;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -55,7 +55,7 @@ class NotaControllerTest {
     @Test
     @DisplayName("POST /api/notas_fiscais/{pedidoId}: 201 com a nota emitida")
     void emitir_deveRetornar201() throws Exception {
-        when(notaService.emitir(10L)).thenReturn(new NotaFiscalResponse(1L, 10L, new BigDecimal("100.00")));
+        when(notaService.emitir(10L)).thenReturn(new NotaFiscalResponse(1L, 10L, new BigDecimal("100.00"), LocalDateTime.now()));
 
         mockMvc.perform(post("/api/notas_fiscais/10").with(comoFunc()))
                 .andExpect(status().isCreated())
@@ -69,7 +69,7 @@ class NotaControllerTest {
     @Test
     @DisplayName("POST /api/notas_fiscais/{pedidoId}: ADMIN também pode emitir")
     void emitir_admin_deveRetornar201() throws Exception {
-        when(notaService.emitir(10L)).thenReturn(new NotaFiscalResponse(1L, 10L, new BigDecimal("100.00")));
+        when(notaService.emitir(10L)).thenReturn(new NotaFiscalResponse(1L, 10L, new BigDecimal("100.00"), LocalDateTime.now()));
 
         mockMvc.perform(post("/api/notas_fiscais/10").with(comoAdmin()))
                 .andExpect(status().isCreated());
@@ -131,8 +131,8 @@ class NotaControllerTest {
     void listar_deveRetornar200ComPagina() throws Exception {
         Pageable pageable = PageRequest.of(0, 10);
         when(notaService.listar(any(Pageable.class))).thenReturn(new PageImpl<>(List.of(
-                new NotaFiscalResponse(1L, 10L, new BigDecimal("100.00")),
-                new NotaFiscalResponse(2L, 20L, new BigDecimal("200.00"))
+                new NotaFiscalResponse(1L, 10L, new BigDecimal("100.00"), LocalDateTime.now()),
+                new NotaFiscalResponse(2L, 20L, new BigDecimal("200.00"), LocalDateTime.now())
         ), pageable, 2));
 
         mockMvc.perform(get("/api/notas_fiscais").with(comoFunc()))
@@ -224,7 +224,7 @@ class NotaControllerTest {
     @Test
     @DisplayName("GET /api/notas_fiscais/{id}: 200 com a nota")
     void buscarPorId_deveRetornar200() throws Exception {
-        when(notaService.buscarPorId(1L)).thenReturn(new NotaFiscalResponse(1L, 10L, new BigDecimal("100.00")));
+        when(notaService.buscarPorId(1L)).thenReturn(new NotaFiscalResponse(1L, 10L, new BigDecimal("100.00") , LocalDateTime.now()));
 
         mockMvc.perform(get("/api/notas_fiscais/1").with(comoFunc()))
                 .andExpect(status().isOk())
